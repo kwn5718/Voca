@@ -53,7 +53,7 @@ function bindHints(track=false){app.querySelectorAll('[data-hint]').forEach(b=>b
 function persist(){const p=profile();if(p){p.session=q;save()}}
 function record(id,ok,hinted,self=false){const p=profile();if(!p)return;const x=p.records[id]||(p.records[id]={wrong:0,hinted:0,clean:0,stage:-1,due:null,weak:false,lastClean:null,seen:0});const day=today();x.seen++;x.last=day;
 if(!ok||hinted){if(!ok)x.wrong++;if(hinted)x.hinted++;x.weak=true;x.stage=-1;x.due=day;x.lastClean=null}
-else if(!self){x.clean++;x.weak=false;if(x.lastClean!==day||x.stage<0){x.stage=Math.min(x.stage+1,intervals.length-1);x.lastClean=day;x.due=dayAt(now(),intervals[x.stage])}}
+else if(!self){x.clean++;x.weak=false;if(x.stage<0||(x.lastClean!==day&&(!x.due||x.due<=day))){x.stage=Math.min(x.stage+1,intervals.length-1);x.lastClean=day;x.due=dayAt(now(),intervals[x.stage])}}
 else if(!x.due&&!x.weak){x.due=dayAt(now(),1)}
 save()}
 function stats(){const p=profile();const rows=p?Object.entries(p.records).filter(([id])=>byId.has(id)):[];return {rows,weak:rows.filter(([,x])=>x.weak),due:rows.filter(([,x])=>x.due&&x.due<=today()),ever:rows.filter(([,x])=>x.wrong||x.hinted)}}
@@ -72,7 +72,7 @@ function mixedPage(){clearView();app.innerHTML='<section class="panel"><h2>종�
 function distractors(w){const accepted=new Set(aliases(w.meaning)),used=new Set(),out=[];for(const x of shuffle(pool()).concat(shuffle(words))){if(norm(x.word)===norm(w.word)||x.meaning===w.meaning||aliases(x.meaning).some(t=>accepted.has(t))||used.has(x.meaning))continue;out.push(x.meaning);used.add(x.meaning);if(out.length===3)break}return out}
 function start(mode,list=null,types=mix){const p=profile();if(!p){profiles();return}const l=list?shuffle(list.filter(Boolean)):shuffle(pool()).slice(0,size(pool().length));if(!l.length){notice.textContent='먼저 학습할 단어를 선택해 주세요.';return}if(mode==='study'){study(l);return}if(p.session&&!window.confirm('이어 풀 수 있는 기존 학습이 있습니다. 새 학습을 시작할까요? 기존 오답 기록은 유지됩니다.'))return;
 const cycle=shuffle(types.length?types:['meaning']);const items=l.map((w,i)=>({id:w.id,mode:mode==='mixed'?cycle[i%cycle.length]:mode}));q={id:makeId(),mode,items,initial:items.map(x=>({...x})),index:0,results:[],rounds:[],round:1,phase:'question',usedHint:false,checked:false,started:now().getTime(),startedVerified:clockBase!==null,choices:null,flipped:false,scope:[...new Set(l.map(w=>w.day))],attempts:0,hintCount:0};persist();syncClock();question()}
-function resume(){q=profile()?.session;if(!q||!q.items?.length||q.items.some(x=>!byId.has(x.id))){notice.textContent='이전 학습을 불러올 수 없습니다.';return}if(q.phase==='round')result();else question()}
+function resume(){q=profile()?.session;if(!q||!q.items?.length||q.items.some(x=>!byId.has(x.id))){notice.textContent='이전 학습을 불러올 수 없습니다.';return}if(q.phase==='round')result();else if(q.mode==='flash'&&q.checked)advance();else question()}
 function study(list){clearView();app.innerHTML='<section class="panel"><h2>단어 암기 · '+list.length+'개</h2>'+list.map(w=>'<article><h3>'+esc(w.word)+' '+audio(w.word)+'</h3><p>'+esc(w.pos||'')+' · '+esc(w.meaning)+'</p><p>'+esc(full(w))+' '+audio(full(w),'예문')+'</p><p class="muted">'+esc(w.translation)+'</p>'+hint(w)+'</article>').join('')+'</section>';bindHints();bindSounds()}
 function question(){if(!q||q.index>=q.items.length)return;document.body.classList.add('testing');notice.textContent='';const item=q.items[q.index],w=byId.get(item.id),m=item.mode;if(m==='flash'){flashQuestion(w);return}
 const prompt=m==='meaning'||m==='multiple'?w.word:m==='spelling'?w.meaning:m==='listen'?'발음을 듣고 입력하세요':w.sentence;
