@@ -1,0 +1,282 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>온리원에듀 단어왕대회</title><style>*{box-sizing:border-box}body{margin:0;background:#f1f2f6;color:#252631;font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:760px;margin:auto;padding:12px 12px 40px}header{position:sticky;top:0;background:#393b48;color:white;z-index:5;padding:12px;border-radius:0 0 15px 15px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}h1{font-size:23px;margin:0}h2{font-size:19px;margin:0 0 10px}h3{font-size:23px;margin:0}p{margin:8px 0}.panel{background:white;border-radius:18px;padding:18px;margin:12px 0}.muted,small{color:#656876}header small{color:#e6e4f1}button,input{font:inherit}button{padding:11px 13px;border:1px solid #d6d6df;border-radius:12px;background:white;color:#333544;cursor:pointer;font-weight:600}button:disabled{opacity:.55}button.primary{background:#6651a8;color:white;border-color:#6651a8}.days{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.days label{padding:6px 9px;border:1px solid #dedee6;border-radius:9px}.days input{margin-right:5px;accent-color:#6651a8}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.grid button{text-align:left;min-height:60px}.label{display:block;font-size:14px;margin:10px 0 5px}input:not([type=checkbox]){width:100%;padding:12px;border:1px solid #c9cbd4;border-radius:10px}.prompt{text-align:center;font-size:40px;min-height:25vh;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;font-weight:500;padding:14px 0}.prompt.sentence{font-size:24px;min-height:14vh}.translation{background:#f4f2fa;padding:12px;border-radius:12px}.choice{display:block;width:100%;text-align:left;border:2px solid #dddde1;margin-top:10px;min-height:58px;font-size:18px;font-weight:500}.correct,.good{background:#e8f7eb!important;color:#246638;border-color:#62a976}.incorrect,.bad{background:#fff0ee!important;color:#a12b31;border-color:#d78585}.hint{margin:8px 0;color:#6648aa}.hintbox{background:#fff8dc;padding:13px;border-radius:12px;white-space:pre-wrap;margin:6px 0 12px}.audio{color:#7354ba}.progress{height:5px;background:#eee;border-radius:9px;overflow:hidden;margin:12px 0}.progress div{height:100%;background:#8065c5}.feedback{padding:12px;border-radius:12px;margin-top:12px}.wide{width:100%;margin-top:10px}article{border-top:1px solid #e5e5ec;padding:15px 0}form .row{margin-top:10px}.score{font-size:42px;font-weight:800}.testing{background:#393b48}.testing .test{min-height:70vh}#notice{background:white;border-radius:9px;padding:0 8px;font-size:13px}#clock{font-size:12px;display:block;margin-top:5px;font-variant-numeric:tabular-nums}@media(max-width:360px){.grid{grid-template-columns:1fr}.prompt{font-size:32px}}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.metrics>div{background:#f5f3fa;padding:10px;border-radius:10px;min-width:0}.metrics strong{display:block;font-size:24px}.mix label{display:block;padding:12px;border-bottom:1px solid #eee}.mix input{accent-color:#6651a8}.flashcard{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:225px;margin:15px 0;background:#f5f3fa;gap:20px;font-size:32px;overflow-wrap:anywhere}.flashcard small{font-size:13px}.certhead{text-align:center;border-bottom:1px solid #ddd;padding-bottom:12px}.cert dl{display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px;font-size:14px}.cert dt{color:#656876}.cert dd{margin:0;overflow-wrap:anywhere;font-weight:600}.roundlist{border-top:1px solid #eee;padding-top:10px}.assisted{background:#fff4d5;color:#7a581c}.warn{color:#a12b31;font-size:13px}.historyrow{text-align:left}.historyrow small{display:block;margin-top:3px}.profile-choice{text-align:left}button:focus-visible,input:focus-visible{outline:3px solid #9b8ad8;outline-offset:2px}.reset-btn{color:#9c393e;font-size:13px;font-weight:600;border-color:#e2c9cb;background:white}.reset-btn:disabled{opacity:.4}.book-choice{text-align:left;padding:15px;display:flex;flex-direction:column;gap:4px}.book-choice strong{font-size:19px}.book-choice span{font-size:13px}.book-choice.primary small{color:#fff}.profile-info{background:#f5f3fa;border-radius:12px;padding:10px 12px;font-size:13px;color:#555361}.profile-info p{margin:6px 0}.profile-subtitle{font-size:16px;margin:18px 0 8px}.profile-line{flex-wrap:nowrap;margin:8px 0}.profile-line .profile-choice{flex:1;min-width:0;overflow-wrap:anywhere}.profile-line .reset-btn{flex-shrink:0}
+/* 2026-12-19: home notices, filtered review and compact test screens */
+.update-notice{background:#f6f2ff;border:1px solid #d9ccef;border-left:4px solid #765ab5;padding:13px 15px}
+.update-notice summary{cursor:pointer;font-weight:750;color:#504078}.update-notice ul{margin:8px 0 0;padding-left:20px;font-size:14px}.update-notice li{margin:3px 0}
+.learning-note{background:#f5f3fa;color:#555361;border-radius:10px;padding:9px 11px;font-size:13px;margin:8px 0;line-height:1.45}
+.filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-grid label{display:block;font-size:13px;color:#555361}.filter-grid select,.filter-grid input:not([type=checkbox]){width:100%;min-width:0;font:inherit;box-sizing:border-box;padding:9px;border:1px solid #c9cbd4;border-radius:9px;background:#fff;color:#252631;margin-top:3px}
+.filter-count{font-size:14px;font-weight:700;color:#6651a8}.filter-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filter-actions button{flex:1}
+.voca-modal{width:min(92vw,440px);max-height:85vh;max-height:85dvh;border:0;border-radius:18px;padding:20px;color:#252631;box-shadow:0 10px 55px #16121d55;overflow:auto}.voca-modal::backdrop{background:#2623309c}.voca-modal h2{margin:0 0 10px}.voca-modal .modal-body{white-space:pre-wrap;overflow-wrap:anywhere}.voca-modal .modal-actions{display:grid;gap:8px;margin-top:16px}.voca-modal .modal-actions button{width:100%}
+body.testing{height:100vh;height:100dvh;height:var(--test-height,100dvh);overflow:hidden}
+.testing main{height:100%;max-height:100%;display:flex;flex-direction:column;padding:0 8px 8px;gap:5px}
+.testing header{flex:none;position:static;padding:7px 9px;border-radius:0 0 12px 12px}.testing header h1{font-size:18px}.testing header #voice{display:none}.testing header button{font-size:13px;padding:5px 10px}.testing #clock{font-size:10px;margin-top:1px}
+.testing #app{display:flex;flex:1;min-height:0}.testing #notice{flex:none;max-height:2.8em;overflow:auto;font-size:11px}.testing #notice:empty{display:none}
+.testing .test{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;margin:0;padding:10px 12px;border-radius:14px;gap:5px;overflow:hidden}
+.test .row{gap:5px}.test .test-top{flex:none;flex-wrap:nowrap;font-size:13px}.test-top small{font-size:11px;min-width:0;overflow-wrap:anywhere}
+.test .progress{flex:none;margin:1px 0 3px;height:4px}.test .learning-note{flex:none;font-size:11px;line-height:1.25;padding:5px 7px;margin:0}
+.test .test-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none}.test .test-tools:empty{display:none}.test button{padding:8px 10px;line-height:1.25}.test .test-tools button{font-size:12px;padding:6px 9px;margin:0}
+.test .test-main{display:flex;flex-direction:column;flex:1;min-height:0;gap:5px;overflow:auto;overscroll-behavior:contain}
+.test .prompt{flex:1 0 auto;min-height:0;padding:4px 0;font-size:clamp(23px,7vw,36px);line-height:1.22;overflow-wrap:anywhere}
+.test .prompt.sentence{font-size:clamp(17px,4.7vw,23px)}.test .translation{font-size:13px;line-height:1.3;padding:7px 9px;margin:0}
+.test #answers{flex:none;display:flex;flex-direction:column;gap:5px}.test .choice{min-height:44px;font-size:15px;line-height:1.3;padding:9px 10px;margin:0;overflow-wrap:anywhere}
+.test #answerform input{font-size:16px;padding:10px}.test #answerform .row{display:flex;margin-top:6px}.test #answerform .row button{flex:1;min-height:44px}
+.test #feedback:empty{display:none}.test #feedback{flex:1;display:flex;flex-direction:column;min-height:0;gap:5px}.test .feedback{padding:9px 10px;margin:0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.test .feedback p{margin:5px 0}
+.test .review-feedback{flex:1;min-height:0;overflow:auto}.test .result-controls{flex:none;display:grid;gap:5px}.test .result-controls button,.test .flash-actions button{min-height:44px;margin:0;text-align:center}
+.test .flashcard{flex:1;min-height:0;margin:0;padding:12px;font-size:clamp(22px,7vw,34px);gap:10px;overflow:auto;overflow-wrap:anywhere}.test .flashcard span{min-width:0;max-width:100%}.test .flash-actions{flex:none}.test .flash-actions button{min-height:44px}
+.test.compact .choice{min-height:36px;padding:5px 7px;font-size:13px}.test.compact .prompt{font-size:21px}.test.compact .prompt.sentence{font-size:16px}.test.compact .translation{font-size:12px;padding:4px 6px}.test.compact{padding:7px 9px;gap:3px}
+.test.compact .learning-note{font-size:10px;padding:3px 5px}.test.compact .test-tools button{padding:4px 7px}.test.compact .test-top small{font-size:10px}
+@media(max-height:450px){.testing #clock{display:none}.test .progress{margin:0}.test .learning-note{font-size:10px}.test .prompt{font-size:21px}.test .choice{min-height:35px;padding:5px 7px;font-size:13px}.test #answerform input{padding:7px}.test #answerform .row button{min-height:36px}.test .flash-actions button,.test .result-controls button{min-height:36px}}
+</style><main><header><div class="row between"><h1>단어왕대회</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
+function loadSpeechVoices(){try{speechVoices=window.speechSynthesis.getVoices()||[]}catch(e){speechVoices=[]}}
+if('speechSynthesis' in window){loadSpeechVoices();window.speechSynthesis.addEventListener('voiceschanged',loadSpeechVoices);window.addEventListener('pageshow',loadSpeechVoices)}
+function speak(text){
+ notice.textContent='';
+ if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){notice.textContent='이 브라우저에서는 발음 기능이 지원되지 않습니다.';return}
+ const synth=window.speechSynthesis;
+ try{
+  if(activeUtterance){notice.textContent='현재 발음을 재생 중입니다. 끝난 뒤 다시 눌러 주세요.';return}
+  loadSpeechVoices();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='en-US';u.rate=0.85;u.volume=1;u.pitch=1;
+  const english=speechVoices.filter(v=>/^en([-_]|$)/i.test(v.lang));
+  const voice=english.find(v=>/^en[-_]US$/i.test(v.lang)&&v.localService&&/Samantha/i.test(v.name))||english.find(v=>/^en[-_]US$/i.test(v.lang)&&v.localService)||english.find(v=>/^en[-_]US$/i.test(v.lang))||english.find(v=>v.localService)||english[0];
+  if(voice){u.voice=voice;u.lang=voice.lang}
+  activeUtterance=u;
+  const clear=()=>{if(activeUtterance!==u)return false;clearTimeout(speechTimer);speechTimer=null;activeUtterance=null;return true};
+  u.onstart=()=>{if(activeUtterance===u){clearTimeout(speechTimer);speechTimer=setTimeout(()=>{if(clear()){synth.cancel();notice.textContent='재생 시간이 초과되었습니다. 다시 눌러 주세요.'}},Math.max(20000,text.length*250));notice.textContent='발음 재생 중 · 소리가 없으면 무음 모드와 음량을 확인해 주세요.'}};
+  u.onend=()=>{if(clear())notice.textContent='발음 재생 완료'};
+  u.onerror=e=>{if(clear())notice.textContent='발음 재생 실패 ('+(e.error||'unknown')+'). 다시 눌러 주세요. 계속 실패하면 iPhone 영어 음성을 확인해 주세요.'};
+  speechTimer=setTimeout(()=>{if(clear()){synth.cancel();notice.textContent='발음이 시작되지 않았습니다. 버튼을 다시 눌러 주세요. 계속 실패하면 영어 음성 설정을 확인해 주세요.'}},4500);
+  if(synth.paused)synth.resume();
+  // Keep speak inside the original tap; do not cancel immediately before speaking.
+  synth.speak(u);
+ }catch(e){clearTimeout(speechTimer);activeUtterance=null;notice.textContent='음성 재생을 시작하지 못했습니다. 다시 시도해 주세요.'}
+};window.vocaSpeak=speak;(function(){
+'use strict';
+const $=id=>document.getElementById(id),app=$('app'),notice=$('notice');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+const mean=s=>norm(s).replace(/[~∼～]/g,'').replace(/[.。]+$/g,'').replace(/\s/g,'');
+function meaningParts(s){
+  // A comma in an explanatory parenthesis is not a separate definition.
+  s=String(s??'').replace(/[①-⑳]/g,';').normalize('NFKC').replace(/(^|\s|[;,])(?:명사|동사|형용사|부사|전치사|접속사|대명사|감탄사|명|동|형|부|전|접|대|감)\s*\)/g,';');
+  let depth=0,part='',out=[];
+  for(const c of s){if('(['.includes(c))depth++;else if(')]'.includes(c))depth=Math.max(0,depth-1);if(!depth&&/[;,，；／/\n]/.test(c)){if(part.trim())out.push(part.trim());part=''}else part+=c}
+  if(part.trim())out.push(part.trim());return out;
+}
+function aliases(s){
+  const all=new Set();
+  for(const part of meaningParts(s)){
+    const variants=new Set([part,part.replace(/\([^)]*\)/g,''),part.replace(/[()]/g,'')]);
+    for(const v of [...variants]){variants.add(v.replace(/\[[^\]]*\]/g,''));variants.add(v.replace(/([가-힣A-Za-z]+)\[([^\]]+)\]/g,'$2'));variants.add(v.replace(/[\[\]]/g,''))}
+    for(const v of variants){const k=mean(v);if(k)all.add(k)}
+  }
+  return [...all];
+}
+function meaningCorrect(expected,input){const a=mean(input);if(!a)return false;const valid=new Set(aliases(expected));if(a===mean(expected)||valid.has(a))return true;const parts=meaningParts(input).map(mean).filter(Boolean);return parts.length>1&&parts.every(p=>valid.has(p))}
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const modes={study:'단어 암기',flash:'플래시카드',meaning:'주관식 · 영어 → 뜻',multiple:'객관식 · 영어 → 뜻',spelling:'주관식 · 뜻 → 영어',listen:'듣고 쓰기',cloze:'예문 빈칸 + 해석',mixed:'종합 혼합 테스트'};
+const books=[{id:'middle',name:'단어왕대회 중등부',file:'words-middle.json',count:1000,desc:'DAY 1~20 · 하루 50개'}];
+let book='middle',loadSeq=0;
+const bookInfo=()=>books.find(x=>x.id===book)||books[0];
+const hasExample=w=>typeof w.sentence==='string'&&w.sentence.split('____').length===2&&!!w.answer&&!!w.translation;
+const availableModes=list=>Object.entries(modes).filter(([m])=>m!=='cloze'||(list.length>0&&list.every(hasExample)));
+const availableTestModes=list=>availableModes(list).map(([m])=>m).filter(m=>!['study','flash','mixed'].includes(m));
+function getSession(p){return p?.bookSessions?.[book]}
+function setSession(p,value){p.bookSessions=p.bookSessions||{};p.bookSessions[book]=value}
+const testModes=['meaning','multiple','spelling','listen','cloze'],key='voca-word-champion-2026-1',intervals=[1,3,7,14];
+let words=[],byId=new Map(),days=new Set(),count='',mix=['meaning','multiple','spelling','cloze'],db={active:null,profiles:[]},q=null,clockBase=null,clockPerf=0,storageOK=true,storageMessage='',loading=true;
+const makeId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+function now(){return clockBase===null?new Date():new Date(clockBase+performance.now()-clockPerf)}
+function fmt(d){return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)}
+function dayAt(d,offset=0){return new Date(d.getTime()+9*3600000+offset*86400000).toISOString().slice(0,10)}
+function today(){return dayAt(now())}
+function clock(){ $('clock').textContent=fmt(now())+' · '+(clockBase===null?'기기 시간 (미인증)':'서버 응답 기준 시간')}
+async function syncClock(){try{const h=await fetch(location.pathname+'?clock='+Math.random(),{method:'HEAD',cache:'no-store'});const t=Date.parse(h.headers.get('date')||'');if(h.ok&&Number.isFinite(t)){clockBase=t;clockPerf=performance.now();clock()}}catch(e){}}
+function restore(){try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Array.isArray(v.profiles))db=v;localStorage.setItem(key,JSON.stringify(db))}catch(e){storageOK=false;storageMessage='이 브라우저에서 기록을 저장할 수 없습니다. 일반 Safari 창에서 다시 접속해 주세요.'}}
+function save(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true;storageMessage=''}catch(e){storageOK=false;storageMessage='기기 저장에 실패했습니다. 현재 기록이 창을 닫으면 사라질 수 있습니다.'}const el=$('storageStatus');if(el)el.textContent=storageMessage}
+const profile=()=>db.profiles.find(p=>p.id===db.active);
+function newProfile(name){const p={id:makeId(),name,records:{},history:[],session:null};db.profiles.push(p);db.active=p.id;save();return p}
+function full(w){return hasExample(w)?w.sentence.replace('____',()=>w.answer):''}
+function valid(a){return Array.isArray(a)&&a.length&&a.every(w=>w&&['day','word','meaning'].every(k=>typeof w[k]==='string'&&w[k].trim()))}
+async function load(){const seq=++loadSeq,selected=book;loading=true;words=[];byId=new Map();days=new Set();home();try{const r=await fetch('./'+bookInfo().file,{cache:'no-store'});if(!r.ok)throw Error();const a=await r.json();if(seq!==loadSeq||selected!==book)return;if(!valid(a))throw Error();const seen=Object.create(null);words=a.map(w=>{const base=(book+'|')+w.day+'|'+w.word;seen[base]=(seen[base]||0)+1;return {...w,id:base+'|'+seen[base]}});byId=new Map(words.map(w=>[w.id,w]));days=new Set(words.map(w=>w.day));loading=false;home()}catch(e){if(seq!==loadSeq)return;loading=false;home();notice.textContent='단어장을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.'}}
+function bookPicker(){clearView();app.innerHTML='<section class="panel"><h2>단어장 선택</h2><p class="muted">대회 대비용 단어장을 선택하세요.</p>'+books.map((b,i)=>'<button class="book-choice wide '+(b.id===book?'primary':'')+'" data-book="'+b.id+'"><strong>'+esc(b.name)+'</strong><span>'+esc(b.desc)+' · '+b.count.toLocaleString()+'개'+(b.id===book?' · 선택 중':'')+'</span></button>').join('')+'</section>';app.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const next=b.dataset.book;if(next===book&&words.length){home();return}book=next;db.book=book;count='';save();load()});window.scrollTo(0,0)}
+function audio(text,label='발음'){if(!text)return '';return '<button type="button" class="audio" data-sound="'+esc(text)+'">🔊 '+esc(label)+'</button>'}
+function bindSounds(){app.querySelectorAll('[data-sound]').forEach(b=>b.onclick=()=>window.vocaSpeak(b.dataset.sound))}
+function hint(w){if(!w.hint?.trim()&&!w.pron)return '';return '<button type="button" class="hint" data-hint aria-expanded="false">💡 '+(w.hint?.trim()?'암기법 힌트':'발음 힌트')+'</button><div class="hintbox" hidden>'+esc(w.hint?.trim()||('발음 표기: '+(w.pron||'없음')))+'</div>'}
+function bindHints(track=false){app.querySelectorAll('[data-hint]').forEach(b=>b.onclick=()=>{const h=b.nextElementSibling;if(track&&q){if(!q.checked){q.usedHint=true;persist()}b.textContent='💡 힌트 사용';showModal(h.textContent.startsWith('발음 표기:')?'발음 힌트':'암기법 힌트',h.textContent,[{label:'닫기',primary:true}]);return}h.hidden=!h.hidden;b.setAttribute('aria-expanded',String(!h.hidden));b.textContent=h.hidden?(h.textContent.startsWith('발음 표기:')?'💡 발음 힌트':'💡 암기법 힌트'):'힌트 닫기'})}
+function persist(){const p=profile();if(p){setSession(p,q);save()}}
+function record(id,ok,hinted,self=false,at=null){const p=profile();if(!p)return;const x=p.records[id]||(p.records[id]={wrong:0,hinted:0,clean:0,stage:-1,due:null,weak:false,lastClean:null,seen:0});const date=at?new Date(at):now(),day=dayAt(date);x.seen++;x.last=day;
+if(!ok||hinted){if(!ok)x.wrong++;if(hinted)x.hinted++;x.weak=true;x.stage=-1;x.due=day;x.lastClean=null}
+else if(!self){x.clean++;x.weak=false;if(x.stage<0||(x.lastClean!==day&&(!x.due||x.due<=day))){x.stage=Math.min(x.stage+1,intervals.length-1);x.lastClean=day;x.due=dayAt(date,intervals[x.stage])}}
+else if(!x.due&&!x.weak){x.due=dayAt(date,1)}
+}
+function stats(){const p=profile();const rows=p?Object.entries(p.records).filter(([id])=>byId.has(id)):[];return {rows,weak:rows.filter(([,x])=>x.weak),due:rows.filter(([,x])=>x.due&&x.due<=today()),ever:rows.filter(([,x])=>x.wrong||x.hinted)}}
+function pool(){return words.filter(w=>days.has(w.day))}
+function refresh(){const n=pool().length,c=$('count');if(!c)return;c.max=n;c.disabled=!n;$('range').textContent='선택 단어 '+n+'개 · 출제 '+size(n)+'문제';app.querySelectorAll('[data-mode]').forEach(b=>b.disabled=!n||!profile()||(b.dataset.mode==='cloze'&&!pool().every(hasExample)))}
+function size(n){return n?Math.min(n,Math.max(1,Math.floor(Number(count)||n))):0}
+const learningNote='<p class="learning-note">단어 암기·플래시카드는 취약 단어를 지우지 않아요. 테스트에서 힌트 없이 맞히면 취약 단어에서 제외되며, 누적 오답 이력은 남습니다.</p>';
+const testNote=m=>'<p class="learning-note">'+(m==='flash'?'플래시카드는 취약 단어가 삭제되지 않아요.':(m==='meaning'?'뜻 하나만 맞혀도 정답! ':'')+'힌트 없이 맞히면 취약 단어에서 제외돼요. 누적 이력은 유지돼요.')+'</p>';
+function showModal(title,message,actions){
+  const previous=document.querySelector('.voca-modal');if(previous)previous.remove();
+  const d=document.createElement('dialog');d.className='voca-modal';d.setAttribute('aria-label',title);
+  d.innerHTML='<h2>'+esc(title)+'</h2><div class="modal-body">'+esc(message)+'</div><div class="modal-actions"></div>';
+  actions.forEach(action=>{const b=document.createElement('button');b.type='button';b.textContent=action.label;if(action.primary)b.className='primary';d.querySelector('.modal-actions').append(b);b.onclick=()=>{d.close();d.remove();action.run?.()}});
+  document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+}
+function showWordDetails(w){showModal('단어 정보',[w.word+' · '+w.meaning,full(w),w.translation].filter(Boolean).join('\n\n'),[{label:'닫기',primary:true}])}
+function updateTestHeight(){const h=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--test-height',Math.round(h)+'px');fitTest()}
+function fitTest(){const t=app.querySelector('.test'),main=t?.querySelector('.test-main');if(!t||!main)return;t.classList.remove('compact');if(main.scrollHeight>main.clientHeight+2)t.classList.add('compact')}
+window.visualViewport?.addEventListener('resize',updateTestHeight);window.addEventListener('resize',updateTestHeight);
+function clearView(){notice.textContent='';document.body.classList.remove('testing');q=null;$('home').textContent='홈'}
+function commitRound(session){
+  // Existing sessions from earlier releases were already recorded; never count them twice.
+  if(!session||!session.deferredRecords)return;
+  const from=session.appliedResults||0;
+  for(const x of session.results.slice(from))record(x.id,x.ok,x.hint,x.mode==='flash',x.at);
+  session.appliedResults=session.results.length;
+}
+function endSavedSession(session,saveAnswers){
+  const p=profile();if(!p)return;
+  q=session;if(saveAnswers)commitRound(session);
+  setSession(p,null);save();q=null;
+}
+function exitSession(session,onEnd=home,continuing=()=>{}){
+  if(!session){onEnd();return}
+  const pending=session.deferredRecords?session.results.slice(session.appliedResults||0):[];
+  const wrong=pending.filter(x=>!x.ok||x.hint).length;
+  showModal('학습을 종료할까요?','현재 '+session.results.length+'문제에 응답했어요.',[
+    {label:'이어서 학습',primary:true,run:continuing},
+    {label:'학습 종료',run:()=>showModal('오답 단어장에 기록할까요?',session.deferredRecords?'아직 저장되지 않은 학습 결과를 반영할까요?\n학습한 문제까지 오답과 힌트 사용 단어 '+wrong+'개를 오답 단어장에 기록할까요? 저장하면 이번 응답의 취약 단어 정리도 반영됩니다. 이미 완료한 회차의 기록은 유지됩니다.':'이전 버전에서 이미 저장된 오답은 유지됩니다. 앞으로의 새 학습은 중간 종료 시 저장 여부를 선택할 수 있어요.',[
+      {label:'기록하고 종료',primary:true,run:()=>{endSavedSession(session,true);onEnd()}},
+      {label:'기록하지 않고 종료',run:()=>{endSavedSession(session,false);onEnd()}},
+      {label:'이어서 학습',run:continuing}])},
+    {label:'잠시 나가기 (이어 풀기 저장)',run:()=>{q=session;persist();home()}}
+  ]);
+}
+const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 12월 21일</summary><ul><li>단어왕대회 대비 전용 학습 사이트</li><li>중등부 DAY 1~20 · 총 1,000개</li><li>기존 VOCA와 학습 기록은 별도로 저장됩니다.</li></ul></details></section>';
+
+function home(){clearView();const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
+app.innerHTML=updateNotice+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div>'+(books.length>1?'<button id="bookChange">단어장 변경</button>':'')+'</div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">현재 기기 · 이 브라우저에 자동 저장</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
+'<section class="panel"><h2>나의 복습</h2><div class="metrics"><div><small>취약 단어</small><strong>'+s.weak.length+'</strong></div><div><small>오늘 복습</small><strong>'+s.due.length+'</strong></div><div><small>완료 기록</small><strong>'+(p?.history.length||0)+'</strong></div></div><div class="grid"><button id="weak" '+(!p?'disabled':'')+'>나의 오답 단어장</button><button id="due" '+(!p||!s.due.length?'disabled':'')+'>오늘 복습 시작</button><button id="history" '+(!p?'disabled':'')+'>학습 기록 · 인증</button></div></section>'+
+'<section class="panel"><h2>학습 범위</h2><p class="muted">'+(loading?'단어장 불러오는 중…':'공용 단어장 · '+words.length+'개')+'</p><div class="row"><button id="all">전체 선택</button><button id="none">선택 해제</button></div><div class="days">'+all.map(d=>'<label><input type="checkbox" value="'+esc(d)+'" '+(days.has(d)?'checked':'')+'>'+esc(d)+'</label>').join('')+'</div><label class="label">출제 개수 (빈칸이면 전체)</label><input id="count" type="number" min="1" step="1" placeholder="전체 출제" value="'+esc(count)+'"><p id="range"></p></section><section class="panel"><h2>학습 모드</h2>'+learningNote+'<div class="grid">'+availableModes(words).map(([k,v])=>'<button data-mode="'+k+'">'+esc(v)+'</button>').join('')+'</div>'+(!p?'<p class="muted">먼저 프로필을 만들어 주세요.</p>':'')+'</section>';
+if($('bookChange'))$('bookChange').onclick=bookPicker;$('profiles').onclick=profiles;if($('create'))$('create').onclick=profiles;if($('resume'))$('resume').onclick=()=>resume();$('weak').onclick=()=>weakPage('weak');$('due').onclick=()=>reviewModePage(s.due.map(([id])=>byId.get(id)),'오늘 복습 단어',home);$('history').onclick=historyPage;
+app.querySelectorAll('.days input').forEach(c=>c.onchange=()=>{c.checked?days.add(c.value):days.delete(c.value);refresh()});$('all').onclick=()=>{days=new Set(all);home()};$('none').onclick=()=>{days.clear();home()};$('count').oninput=e=>{count=e.target.value;refresh()};app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>b.dataset.mode==='mixed'?mixedPage():start(b.dataset.mode));refresh()}
+function profiles(){
+  clearView();
+  app.innerHTML='<section class="panel"><h2>학생별 프로필</h2><p class="muted">다른 학생과 이름이 같아도 괜찮아요! 실명이나 별명을 자유롭게 사용하세요.</p><div class="profile-info"><p>• 학습 기록은 현재 기기와 브라우저에만 저장됩니다.</p><p>• 같은 기기와 브라우저를 여러 학생이 공유할 때만 서로 다른 프로필 이름이 필요합니다.</p><p>• 다른 기기와 기록이 연동되지 않으며, 브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다.</p></div><h3 class="profile-subtitle">내 프로필 목록</h3>'+(db.profiles.length?db.profiles.map(p=>'<div class="row profile-line"><button class="profile-choice" data-profile="'+esc(p.id)+'">'+esc(p.name)+(p.id===db.active?' · 사용 중':'')+'</button><button class="reset-btn" data-delete-profile="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 프로필 삭제">삭제</button></div>').join(''):'<p class="muted">아직 등록된 프로필이 없어요.</p>')+'<form id="newprofile"><label class="label" for="name">새 프로필 이름</label><input id="name" maxlength="24" required placeholder="학생 이름 또는 별명"><button class="primary wide">프로필 만들기</button></form><p class="warn" id="storageStatus">'+esc(storageMessage)+'</p><button id="back" class="wide">돌아가기</button></section>';
+  app.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{db.active=b.dataset.profile;save();home()});
+  app.querySelectorAll('[data-delete-profile]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.deleteProfile,p=db.profiles.find(x=>x.id===id);
+    if(!p)return;
+    if(!window.confirm('"'+p.name+'" 프로필을 삭제할까요?\n이 프로필의 모든 단어장 학습 기록, 오답, 복습 일정 및 이어 풀기 기록이 삭제됩니다.\n삭제한 기록은 복구할 수 없습니다.'))return;
+    const previous=db.profiles,active=db.active;
+    db.profiles=db.profiles.filter(x=>x.id!==id);
+    if(db.active===id)db.active=db.profiles[0]?.id||null;
+    save();
+    if(!storageOK){db.profiles=previous;db.active=active;notice.textContent='저장에 실패하여 프로필을 삭제하지 않았습니다.';return}
+    profiles();notice.textContent='프로필을 삭제했어요.';
+  });
+  $('newprofile').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim();if(!n)return;if(db.profiles.some(p=>p.name===n)){notice.textContent='이 기기에 같은 이름의 프로필이 있어요. 기존 프로필을 선택하거나 다른 이름을 사용해 주세요.';return}newProfile(n);home()};
+  $('back').onclick=home;
+}
+function mixedPage(){clearView();app.innerHTML='<section class="panel"><h2>종합 혼합 테스트</h2>'+learningNote+'<p>선택한 유형을 가능한 한 고르게 섞어서 '+size(pool().length)+'문제를 출제합니다.</p><div class="mix">'+availableTestModes(pool()).map(m=>'<label><input type="checkbox" value="'+m+'" '+(mix.includes(m)?'checked':'')+'> '+esc(modes[m])+'</label>').join('')+'</div><button class="primary wide" id="mixstart">테스트 시작</button><button class="wide" id="back">돌아가기</button></section>';$('mixstart').onclick=()=>{const types=[...app.querySelectorAll('.mix input:checked')].map(x=>x.value);if(!types.length){notice.textContent='유형을 하나 이상 선택해 주세요.';return}mix=types;start('mixed',null,types)};$('back').onclick=home}
+function distractors(w){const accepted=new Set(aliases(w.meaning)),used=new Set(),out=[];for(const x of shuffle(pool()).concat(shuffle(words))){if(norm(x.word)===norm(w.word)||x.meaning===w.meaning||aliases(x.meaning).some(t=>accepted.has(t))||used.has(x.meaning))continue;out.push(x.meaning);used.add(x.meaning);if(out.length===3)break}return out}
+function start(mode,list=null,types=mix){const p=profile();if(!p){profiles();return}const l=list?shuffle(list.filter(Boolean)):shuffle(pool()).slice(0,size(pool().length));if(!l.length){notice.textContent='먼저 학습할 단어를 선택해 주세요.';return}if(mode==='cloze'&&!l.every(hasExample)){notice.textContent='이 범위에는 예문 데이터가 없습니다.';return}types=types.filter(t=>availableTestModes(l).includes(t));if(mode==='mixed'&&!types.length){notice.textContent='가능한 유형을 선택해 주세요.';return}if(mode==='study'){study(l);return}if(getSession(p)){exitSession(getSession(p),()=>start(mode,l,types),resume);return;}
+const cycle=shuffle(types.length?types:['meaning']);const items=l.map((w,i)=>({id:w.id,mode:mode==='mixed'?cycle[i%cycle.length]:mode}));q={id:makeId(),book,mode,items,initial:items.map(x=>({...x})),index:0,results:[],rounds:[],round:1,phase:'question',deferredRecords:true,appliedResults:0,usedHint:false,checked:false,started:now().getTime(),startedVerified:clockBase!==null,choices:null,flipped:false,scope:[...new Set(l.map(w=>w.day))],attempts:0,hintCount:0,manualCount:0};persist();syncClock();question()}
+function resume(){q=getSession(profile());if(!q||!q.items?.length||q.items.some(x=>!byId.has(x.id))){q=null;notice.textContent='이전 학습을 불러올 수 없습니다.';return}if(!q.deferredRecords){q.deferredRecords=true;q.appliedResults=q.results.length;persist()}if(q.phase==='round')result();else if(q.mode==='flash'&&q.checked)advance();else question()}
+function study(list){clearView();app.innerHTML='<section class="panel"><h2>단어 암기 · '+list.length+'개</h2>'+learningNote+list.map(w=>'<article><h3>'+esc(w.word)+' '+audio(w.word)+'</h3><p>'+(w.pron?esc(w.pron)+' · ':'')+(w.pos?esc(w.pos)+' · ':'')+esc(w.meaning)+'</p>'+(hasExample(w)?'<p>'+esc(full(w))+' '+audio(full(w),'예문')+'</p><p class="muted">'+esc(w.translation)+'</p>':'')+hint(w)+'</article>').join('')+'</section>';bindHints();bindSounds()}
+function question(){
+ if(!q||q.index>=q.items.length)return;document.body.classList.add('testing');$('home').textContent='학습 종료';notice.textContent='';window.scrollTo(0,0);
+ const item=q.items[q.index],w=byId.get(item.id),m=item.mode;if(m==='flash'){flashQuestion(w);return}
+ const prompt=m==='meaning'||m==='multiple'?w.word:m==='spelling'?w.meaning:m==='listen'?'발음을 듣고 입력하세요':w.sentence;
+ if(m==='multiple'&&!q.choices){q.choices=shuffle([w.meaning,...distractors(w)]);persist()}
+ app.innerHTML='<section class="panel test"><div class="row between test-top"><small>'+esc(modes[m])+' · '+esc(w.day)+' · '+q.round+'차</small><strong>'+(q.index+1)+' / '+q.items.length+'</strong></div>'+testNote(m)+'<div class="progress"><div style="width:'+q.index/q.items.length*100+'%"></div></div><div class="test-tools">'+(['meaning','multiple','listen'].includes(m)?audio(w.word):'')+hint(w)+'</div><div class="test-main" id="questionMain"><div class="prompt '+(m==='cloze'?'sentence':'')+'">'+esc(prompt)+'</div>'+(m==='cloze'?'<p class="translation">'+esc(w.translation)+'</p>':'')+'<div id="answers">'+(m==='multiple'?q.choices.map(s=>'<button class="choice" data-choice="'+esc(s)+'">'+esc(s)+'</button>').join(''):'<form id="answerform"><input id="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(m==='meaning'?'뜻 하나 이상 입력':'정답 입력')+'"><div class="row"><button class="primary" type="submit">정답 확인</button><button type="button" id="skip">모르겠어요</button></div></form>')+'</div></div><div id="feedback"></div></section>';
+ bindHints(true);bindSounds();if(q.usedHint&&app.querySelector('[data-hint]'))app.querySelector('[data-hint]').textContent='💡 힌트 사용';
+ if(m==='multiple')app.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>grade(b.dataset.choice));else{$('answerform').onsubmit=e=>{e.preventDefault();if($('answer').value.trim())grade($('answer').value)};$('skip').onclick=()=>grade('',true)}
+ if(q.checked)feedback(q.results[q.results.length-1]);updateTestHeight();
+}
+function grade(v,skip=false){
+ if(!q||q.checked)return;
+ const item=q.items[q.index],w=byId.get(item.id),m=item.mode,expected=m==='multiple'||m==='meaning'?w.meaning:m==='cloze'?w.answer:w.word;
+ const ok=!skip&&(m==='meaning'?meaningCorrect(expected,v):((m==='spelling'||m==='listen')?[expected,...(w.answers||[])].some(t=>norm(t).replace(/[’‘]/g,"'")===norm(v).replace(/[’‘]/g,"'")):norm(v)===norm(expected)));
+ const x={id:w.id,mode:m,v,ok,expected,hint:q.usedHint,at:now().getTime()};
+ q.checked=true;q.results.push(x);q.attempts++;if(x.hint)q.hintCount++;
+ if(!q.deferredRecords)record(w.id,ok,x.hint,false,x.at);persist();feedback(x);
+}
+function feedback(x){
+ const w=byId.get(x.id);if(!w)return;
+ $('questionMain').style.display='none';app.querySelector('.test-tools').style.display='none';
+ $('feedback').innerHTML='<div class="review-feedback"><div class="feedback '+(x.ok&&!x.hint?'good':x.ok?'assisted':'bad')+'"><strong>'+(x.ok?(x.manual?'직접 정답 처리'+(x.hint?' · 힌트 사용 (재학습 대상)':''):x.hint?'정답 · 힌트 사용 (재학습 대상)':'정답!'):'오답')+'</strong><p><b>'+esc(w.word)+'</b> · '+esc(w.meaning)+'</p><p>내 답: '+esc(x.v||'미입력')+'</p>'+(x.expected!==w.meaning&&x.expected!==w.word?'<p>정답: '+esc(x.expected)+'</p>':'')+(hasExample(w)?'<p>'+esc(full(w))+'</p><p>'+esc(w.translation)+'</p>':'')+'</div><div class="test-tools">'+audio(w.word)+audio(full(w),'예문')+'</div></div><div class="result-controls">'+(!x.ok&&x.mode==='meaning'&&x.v.trim()&&q.deferredRecords&&(q.appliedResults||0)<q.results.length?'<button id="manualCorrect">정답으로 처리</button>':'')+'<button class="primary" id="next">'+(q.index+1===q.items.length?'결과 보기':'다음 문제')+'</button></div>';
+ bindSounds();$('next').onclick=advance;
+ if($('manualCorrect'))$('manualCorrect').onclick=()=>{showModal('정답으로 처리할까요?','내가 쓴 뜻이 실제로 같은 의미일 때만 정답으로 처리하세요. 힌트를 사용한 경우에는 취약 단어로 남아요.',[{label:'정답으로 처리',primary:true,run:()=>{x.ok=true;x.manual=true;q.manualCount=(q.manualCount||0)+1;persist();feedback(x)}},{label:'취소'}])};
+ updateTestHeight();
+}
+function flashQuestion(w){
+ app.innerHTML='<section class="panel test"><div class="row between test-top"><small>플래시카드 · '+q.round+'차 · '+esc(w.day)+'</small><strong>'+(q.index+1)+' / '+q.items.length+'</strong></div>'+testNote('flash')+'<div class="progress"><div style="width:'+q.index/q.items.length*100+'%"></div></div><div class="test-tools">'+audio(w.word)+hint(w)+(q.flipped&&hasExample(w)?'<button id="flashExample">예문 보기</button>':'')+'</div><div class="test-main"><button class="flashcard" id="flip"><span>'+esc(q.flipped?w.meaning:w.word)+'</span><small>눌러서 '+(q.flipped?'영어':'뜻')+' 확인</small></button></div><div class="grid flash-actions"><button id="unknown">모르겠어요</button><button id="known" class="primary">알고 있어요</button></div></section>';
+ bindSounds();bindHints(true);if(q.usedHint&&app.querySelector('[data-hint]'))app.querySelector('[data-hint]').textContent='💡 힌트 사용';$('flip').onclick=()=>{q.flipped=!q.flipped;persist();flashQuestion(w)};$('unknown').onclick=()=>flashGrade(w,false);$('known').onclick=()=>flashGrade(w,true);if($('flashExample'))$('flashExample').onclick=()=>showWordDetails(w);updateTestHeight();
+}
+function flashGrade(w,ok){if(q.checked)return;q.checked=true;q.results.push({id:w.id,mode:'flash',v:ok?'알고 있음':'모름',ok,expected:w.meaning,hint:q.usedHint,at:now().getTime()});q.attempts++;if(q.usedHint)q.hintCount++;if(!q.deferredRecords)record(w.id,ok,q.usedHint,true);persist();advance()}
+function advance(){q.index++;q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;if(q.index>=q.items.length){commitRound(q);q.phase='round';if(q.rounds.length<q.round){q.rounds.push({total:q.results.length,clean:q.results.filter(x=>x.ok&&!x.hint).length,assisted:q.results.filter(x=>x.ok&&x.hint).length,wrong:q.results.filter(x=>!x.ok).length})}persist();result()}else{persist();question()}}
+function snapshot(q){const first=q.rounds[0],last=q.rounds[q.rounds.length-1],complete=last.clean===last.total;return {id:q.id,book:q.book||book,name:profile().name,mode:q.mode,scope:q.scope,total:q.initial.length,first,rounds:q.rounds.slice(),attempts:q.attempts,hintCount:q.hintCount,manualCount:q.manualCount||0,remaining:last.total-last.clean,completed:complete,started:q.started,finished:now().getTime(),verified:q.startedVerified&&clockBase!==null}}
+function result(){document.body.classList.remove('testing');$('home').textContent='홈';const p=profile(),x=snapshot(q),pending=q.results.filter(a=>!a.ok||a.hint);let saved=p.history.find(a=>a.id===q.id);if(!saved){p.history.unshift(x);if(p.history.length>100)p.history.length=100;saved=x}else if(saved.rounds.length<q.rounds.length){Object.assign(saved,x)}save();
+app.innerHTML=certificate(saved)+'<section class="panel"><h2>'+(!pending.length?'학습 완료':'미완성 단어 '+pending.length+'개')+'</h2><div class="metrics"><div><small>스스로 정답</small><strong>'+q.rounds.at(-1).clean+'</strong></div><div><small>힌트 후 정답</small><strong>'+q.rounds.at(-1).assisted+'</strong></div><div><small>오답</small><strong>'+q.rounds.at(-1).wrong+'</strong></div></div>'+(pending.length?'<button id="retry" class="primary wide">미완성 단어만 다시 학습</button>':'<p class="good feedback">'+(q.mode==='flash'?'모든 카드를 스스로 알고 있다고 체크했어요. 실제 테스트로 확인해 보세요.':'모든 문제를 힌트 없이 맞혔어요!')+'</p>')+'<button id="again" class="wide">전체 새로 시험</button><button class="wide" id="finish">홈으로</button></section>'+(pending.length?'<section class="panel"><h2>오답 · 힌트 단어</h2>'+pending.map(a=>{const w=byId.get(a.id);return '<article><strong>'+esc(w.word)+'</strong><p>정답: '+esc(a.expected)+' · 내 답: '+esc(a.v||'미입력')+'</p><p>'+esc(full(w))+'</p><p>'+esc(w.translation)+'</p>'+hint(w)+'</article>'}).join('')+'</section>':'');bindHints();if($('retry'))$('retry').onclick=()=>{q.items=shuffle(pending.map(a=>({id:a.id,mode:a.mode})));q.index=0;q.results=[];q.deferredRecords=true;q.appliedResults=0;q.round++;q.phase='question';q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;persist();question()};$('again').onclick=()=>{const old=q;setSession(p,null);save();start(old.mode,old.initial.map(a=>byId.get(a.id)),[...new Set(old.initial.map(a=>a.mode))])};$('finish').onclick=()=>{setSession(p,null);save();home()};window.scrollTo(0,0)}
+function certificate(x){const first=x.first,rate=Math.round((first.clean+first.assisted)/x.total*100),independent=Math.round(first.clean/x.total*100),secs=Math.max(0,Math.round((x.finished-x.started)/1000)),percent=Math.round((x.total-x.remaining)/x.total*100);return '<section class="panel cert"><div class="certhead"><small>ONLYONE EDU · 단어왕대회</small><h2>학습 '+(x.completed?'완료':'중간')+' 인증</h2><div class="score">'+percent+'%</div><p>'+ (x.mode==='flash'?'자기평가 완료율':'힌트 없는 누적 통과율')+'</p></div><dl><dt>학생</dt><dd>'+esc(x.name)+'</dd><dt>단어장</dt><dd>'+esc(books.find(b=>b.id===(x.book||'middle'))?.name||'단어왕대회 중등부')+'</dd><dt>학습 범위</dt><dd>'+esc(x.scope.join(', '))+'</dd><dt>유형</dt><dd>'+esc(modes[x.mode])+'</dd><dt>최초 출제</dt><dd>'+x.total+'문제</dd><dt>최초 정답률</dt><dd>'+rate+'% (힌트 포함)</dd><dt>최초 스스로 정답</dt><dd>'+independent+'%</dd><dt>힌트 사용</dt><dd>'+x.hintCount+'문제 (누적)</dd>'+(x.manualCount?'<dt>직접 정답 처리</dt><dd>'+x.manualCount+'문제</dd>':'')+'<dt>오답 반복</dt><dd>'+(x.rounds.length-1)+'회</dd><dt>전체 응답</dt><dd>'+x.attempts+'회</dd><dt>시작</dt><dd>'+esc(fmt(new Date(x.started)))+'</dd><dt>종료</dt><dd>'+esc(fmt(new Date(x.finished)))+'</dd><dt>경과 시간</dt><dd>'+Math.floor(secs/60)+'분 '+secs%60+'초 (중단 포함)</dd></dl><div class="roundlist">'+x.rounds.map((a,i)=>'<div class="row between"><span>'+(i+1)+'차 · '+a.total+'문제</span><strong>'+a.clean+'개 스스로 통과</strong></div><div class="progress"><div style="width:'+a.clean/a.total*100+'%"></div></div>').join('')+'</div><small>기기 내 기록 · '+(x.verified?'서버 응답 시간 참고':'기기 시간 참고')+' · 공식 서버 인증 아님</small></section>'}
+function reviewModePage(list,title,back,initialCount=''){
+  clearView();
+  const selected=list.filter(Boolean);
+  if(!selected.length){back();notice.textContent='학습할 단어가 없습니다.';return}
+  app.innerHTML='<section class="panel"><h2>'+esc(title)+'</h2>'+learningNote+'<p class="muted">학습 대상 '+selected.length+'개 · 원하는 유형으로 학습하세요.</p><label class="label" for="reviewCount">출제 개수 (빈칸이면 전체)</label><input id="reviewCount" type="number" min="1" max="'+selected.length+'" step="1" value="'+esc(initialCount)+'" placeholder="전체 '+selected.length+'개"><p id="reviewRange"></p></section><section class="panel"><h2>학습 모드 선택</h2><div class="grid">'+availableModes(selected).map(([k,v])=>'<button type="button" data-review-mode="'+k+'">'+esc(v)+'</button>').join('')+'</div><button id="reviewBack" class="wide">돌아가기</button></section>';
+  const input=$('reviewCount');
+  const amount=()=>Math.min(selected.length,Math.max(1,Math.floor(Number(input.value)||selected.length)));
+  const refreshReview=()=>{$('reviewRange').textContent='실제 출제: '+amount()+'개'};
+  input.oninput=refreshReview;refreshReview();
+  $('reviewBack').onclick=back;
+  app.querySelectorAll('[data-review-mode]').forEach(b=>b.onclick=()=>{
+    const m=b.dataset.reviewMode,n=amount(),savedCount=input.value;
+    if(m!=='mixed'){start(m,shuffle(selected).slice(0,n));return}
+    app.innerHTML='<section class="panel"><h2>'+esc(title)+' · 종합 혼합 테스트</h2>'+learningNote+'<p>선택한 유형을 가능한 한 고르게 섞어서 '+n+'문제를 출제합니다.</p><div class="mix">'+availableTestModes(selected).map(t=>'<label><input type="checkbox" value="'+t+'" '+(mix.includes(t)?'checked':'')+'> '+esc(modes[t])+'</label>').join('')+'</div><button id="reviewMixStart" class="primary wide">테스트 시작</button><button id="reviewMixBack" class="wide">돌아가기</button></section>';
+    $('reviewMixStart').onclick=()=>{const types=[...app.querySelectorAll('.mix input:checked')].map(x=>x.value);if(!types.length){notice.textContent='유형을 하나 이상 선택해 주세요.';return}mix=types;start('mixed',shuffle(selected).slice(0,n),types)};
+    $('reviewMixBack').onclick=()=>reviewModePage(selected,title,back,savedCount);
+  });
+  window.scrollTo(0,0);
+}
+function weakPage(scope='weak',filters={}){
+ clearView();const p=profile();if(!p){home();return}
+ const s=stats(),all=s.ever.slice().sort((a,b)=>Number(b[1].weak)-Number(a[1].weak)||b[1].wrong-a[1].wrong||b[1].hinted-a[1].hinted);
+ const dayList=[...new Set(words.map(w=>w.day))],dayIndex=new Map(dayList.map((d,i)=>[d,i]));
+ const start=dayIndex.get(filters.from)??0,end=dayIndex.get(filters.to)??Math.max(0,dayList.length-1);
+ const lo=Math.min(start,end),hi=Math.max(start,end);
+ const min=filters.min==null||filters.min===''?0:Math.max(0,Number(filters.min)||0);
+ const max=filters.max==null||filters.max===''?Infinity:Math.max(0,Number(filters.max)||0);
+ const base=scope==='all'?all:all.filter(([,x])=>x.weak);
+ const rows=base.filter(([id,x])=>{const d=dayIndex.get(byId.get(id).day),n=Number(x.wrong)||0;return d>=lo&&d<=hi&&n>=min&&n<=max});
+ const title=scope==='all'?'누적 오답 전체':'현재 취약 단어';
+ const options=selected=>dayList.map(d=>'<option value="'+esc(d)+'" '+(d===selected?'selected':'')+'>'+esc(d)+'</option>').join('');
+ const state={from:dayList[lo]||'',to:dayList[hi]||'',min:filters.min??'',max:filters.max??''};
+ app.innerHTML='<section class="panel"><h2>나의 오답 단어장</h2>'+learningNote+'<div class="grid"><button id="weakTab" class="'+(scope==='weak'?'primary':'')+'" aria-pressed="'+(scope==='weak')+'">취약 단어 '+s.weak.length+'개</button><button id="allTab" class="'+(scope==='all'?'primary':'')+'" aria-pressed="'+(scope==='all')+'">누적 오답 '+all.length+'개</button></div><p class="muted">'+(scope==='weak'?'아직 스스로 맞히지 못한 단어예요.':'한 번이라도 틀렸거나 힌트를 사용한 단어예요.')+'</p><form id="filterForm"><div class="filter-grid"><label>시작 DAY<select id="filterFrom">'+options(state.from)+'</select></label><label>끝 DAY<select id="filterTo">'+options(state.to)+'</select></label><label>오답 최소 횟수<input id="filterMin" type="number" min="0" step="1" placeholder="전체" value="'+esc(state.min)+'"></label><label>오답 최대 횟수<input id="filterMax" type="number" min="0" step="1" placeholder="제한 없음" value="'+esc(state.max)+'"></label></div><p class="muted" style="font-size:12px">예: 2~2회 = 정확히 2회, 최소 3회 = 3회 이상. 힌트만 사용한 단어는 오답 0회예요.</p><div class="filter-actions"><button type="submit">범위 적용</button><button type="button" id="filterReset">필터 초기화</button></div></form><p class="filter-count">선택 범위 '+rows.length+'개 / 전체 '+base.length+'개</p><button id="reviewStart" class="primary wide" '+(rows.length?'':'disabled')+'>선택한 범위 학습하기</button></section><section class="panel"><div class="row between"><h2>'+title+' · '+rows.length+'개</h2><button id="resetWords" class="reset-btn" '+(rows.length?'':'disabled')+'>선택 범위 초기화</button></div>'+(rows.length?'<div class="row between"><label><input type="checkbox" id="selectAllWords"> 범위 전체 선택</label><button id="removeWords" class="reset-btn" disabled>선택 삭제 (0)</button></div>':'')+rows.map(([id,x])=>{const w=byId.get(id);return '<article><div class="row between"><label class="row"><input type="checkbox" data-remove-word="'+esc(id)+'"><strong>'+esc(w.word)+' · '+esc(w.day)+'</strong></label><small>'+(x.weak?'재학습 필요':'복습 예정')+'</small></div><p>'+esc(w.meaning)+' '+audio(w.word)+'</p><p>오답 '+x.wrong+'회 · 힌트 '+x.hinted+'회 · 다음 복습 '+esc(x.due||'-')+'</p>'+hint(w)+'</article>'}).join('')+(rows.length?'':'<p class="muted">'+(base.length?'설정한 조건에 해당하는 단어가 없어요. 범위를 조정해 주세요.':'등록된 단어가 없어요. 다시 틀리거나 힌트를 사용하면 자동으로 추가됩니다.')+'</p>')+'</section>';
+ bindHints();bindSounds();
+ $('weakTab').onclick=()=>weakPage('weak',state);$('allTab').onclick=()=>weakPage('all',state);
+ const readFilters=()=>({from:$('filterFrom').value,to:$('filterTo').value,min:$('filterMin').value,max:$('filterMax').value});
+ const applyFilters=()=>{const f=readFilters();if(f.min!==''&&f.max!==''&&Number(f.min)>Number(f.max)){showModal('오답 횟수 확인','최소 횟수는 최대 횟수보다 클 수 없어요.',[{label:'확인',primary:true}]);return}weakPage(scope,f)};
+ $('filterForm').onsubmit=e=>{e.preventDefault();applyFilters()};$('filterReset').onclick=()=>weakPage(scope);
+ // Do not accidentally start or delete the old range while edited filters have not been applied.
+ const filterChanged=()=>{const f=readFilters();const changed=Object.keys(state).some(k=>String(state[k])!==String(f[k]));$('reviewStart').disabled=changed||!rows.length;$('resetWords').disabled=changed||!rows.length;if(changed&&$('removeWords'))$('removeWords').disabled=true;if(!changed)refreshSelection()};
+ $('filterForm').querySelectorAll('select,input').forEach(el=>{el.oninput=filterChanged;el.onchange=filterChanged});
+ $('reviewStart').onclick=()=>reviewModePage(rows.map(([id])=>byId.get(id)),title,()=>weakPage(scope,state));
+ const boxes=[...app.querySelectorAll('[data-remove-word]')];
+ const chosen=()=>boxes.filter(b=>b.checked).map(b=>b.dataset.removeWord);
+ function refreshSelection(){const n=chosen().length,b=$('removeWords'),a=$('selectAllWords');if(!b||!a)return;b.disabled=!n||$('reviewStart').disabled;b.textContent='선택 삭제 ('+n+')';a.checked=n>0&&n===boxes.length;a.indeterminate=n>0&&n<boxes.length}
+ function remove(ids,reset){if(!ids.length)return;const message=title+' '+ids.length+'개를 '+(reset?'초기화':'삭제')+'할까요?\n'+(scope==='all'?'해당 단어는 취약 단어에서도 제외되고 오답·힌트 횟수가 초기화됩니다.':'누적 오답 목록과 오답·힌트 횟수는 유지됩니다.')+'\n학습 기록과 복습 일정은 유지됩니다.';if(!window.confirm(message))return;
+   for(const id of ids){const x=p.records[id];if(!x)continue;x.weak=false;if(scope==='all'){x.wrong=0;x.hinted=0}}
+   save();weakPage(scope,state);notice.textContent=storageOK?'단어장을 정리했어요.':storageMessage;
+ }
+ if($('selectAllWords'))$('selectAllWords').onchange=e=>{boxes.forEach(b=>b.checked=e.target.checked);refreshSelection()};
+ boxes.forEach(b=>b.onchange=refreshSelection);
+ if($('removeWords'))$('removeWords').onclick=()=>remove(chosen(),false);
+ $('resetWords').onclick=()=>remove(rows.map(([id])=>id),true);
+ window.scrollTo(0,0);
+}
+function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · 이 기기에 저장</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'middle'))?.name||'단어왕대회 중등부')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
+$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to the vocabulary challenge.');restore();book=books.some(b=>b.id===db.book)?db.book:'middle';clock();setInterval(clock,1000);syncClock();load();
+})();</script></html>
+
