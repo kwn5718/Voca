@@ -78,7 +78,7 @@ function aliases(s){
 function meaningCorrect(expected,input){const a=mean(input);if(!a)return false;const valid=new Set(aliases(expected));if(a===mean(expected)||valid.has(a))return true;const parts=meaningParts(input).map(mean).filter(Boolean);return parts.length>1&&parts.every(p=>valid.has(p))}
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const modes={study:'단어 암기',flash:'플래시카드',meaning:'주관식 · 영어 → 뜻',multiple:'객관식 · 영어 → 뜻',spelling:'주관식 · 뜻 → 영어',listen:'듣고 쓰기',cloze:'예문 빈칸 + 해석',mixed:'종합 혼합 테스트'};
-const books=[{id:'contest',name:'중등부 필수 어휘 1,000',file:'words-contest.json',count:1000,desc:'DAY 1~20 · 하루 50개 · 예문 1,074개'}];
+const books=[{id:'elementary',name:'초등부 필수 어휘 500',file:'words-elementary.json',count:500,desc:'DAY 1~10 · 예문 612개'},{id:'contest',name:'중등부 필수 어휘 1,000',file:'words-contest.json',count:1000,desc:'DAY 1~20 · 하루 50개 · 예문 1,074개'}];
 let book='contest',loadSeq=0;
 const bookInfo=()=>books.find(x=>x.id===book)||books[0];
 const validExample=e=>!!e&&typeof e.sentence==='string'&&Array.isArray(e.answers)&&e.answers.length>0&&e.answers.every(a=>typeof a==='string'&&a.trim())&&e.sentence.split('____').length===e.answers.length+1&&typeof e.translation==='string'&&!!e.translation.trim();
@@ -164,7 +164,7 @@ function exitSession(session,onEnd=home,continuing=()=>{}){
     {label:'잠시 나가기 (이어 풀기 저장)',run:()=>{q=session;persist();home()}}
   ]);
 }
-const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 중등부 단어장 등록</summary><ul><li>DAY 1~20 · 1,000개 및 예문 1,074개</li><li>단어 암기에서 모든 예문과 해석 확인</li><li>예문 빈칸 + 해석: 문장에 쓰인 정확한 형태로 입력</li><li>기존 VOCA와 학습 기록은 별도로 저장됩니다.</li></ul></details></section>';
+const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 초등부 단어장 추가</summary><ul><li>초등부: DAY 1~10 · 500개 및 예문 612개</li><li>중등부: DAY 1~20 · 1,000개 및 예문 1,074개</li><li>홈의 단어장 변경 버튼으로 내 학습 단어장을 선택하세요.</li><li>단어 암기에서 모든 예문과 해석 확인</li><li>예문 빈칸 + 해석: 문장에 쓰인 정확한 형태로 입력</li><li>기존 VOCA와 학습 기록은 별도로 저장됩니다.</li></ul></details></section>';
 
 function home(){clearView();const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
 app.innerHTML=updateNotice+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div>'+(books.length>1?'<button id="bookChange">단어장 변경</button>':'')+'</div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">현재 기기 · 이 브라우저에 자동 저장</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
