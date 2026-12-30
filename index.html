@@ -92,8 +92,54 @@ function dayAt(d,offset=0){return new Date(d.getTime()+9*3600000+offset*86400000
 function today(){return dayAt(now())}
 function clock(){ $('clock').textContent=fmt(now())+' · '+(clockBase===null?'기기 시간 (미인증)':'서버 응답 기준 시간')}
 async function syncClock(){try{const h=await fetch(location.pathname+'?clock='+Math.random(),{method:'HEAD',cache:'no-store'});const t=Date.parse(h.headers.get('date')||'');if(h.ok&&Number.isFinite(t)){clockBase=t;clockPerf=performance.now();clock()}}catch(e){}}
-function restore(){try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Array.isArray(v.profiles))db=v;localStorage.setItem(key,JSON.stringify(db))}catch(e){storageOK=false;storageMessage='이 브라우저에서 기록을 저장할 수 없습니다. 일반 Safari 창에서 다시 접속해 주세요.'}}
-function save(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true;storageMessage=''}catch(e){storageOK=false;storageMessage='기기 저장에 실패했습니다. 현재 기록이 창을 닫으면 사라질 수 있습니다.'}const el=$('storageStatus');if(el)el.textContent=storageMessage}
+let backupQueue=Promise.resolve();
+let backupConnection;
+function openBackup(){
+  if(!backupConnection) backupConnection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('voca-student-storage',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('profiles');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Storage is blocked'));
+  });
+  return backupConnection;
+}
+async function backupAccess(snapshot){
+  const connection=await openBackup();
+  return new Promise((resolve,reject)=>{
+    const writing=snapshot!==undefined;
+    const tx=connection.transaction('profiles',writing?'readwrite':'readonly');
+    const rows=tx.objectStore('profiles');
+    const request=writing?rows.put(snapshot,key):rows.get(key);
+    tx.oncomplete=()=>resolve(request.result);
+    tx.onabort=tx.onerror=()=>reject(tx.error);
+  });
+}
+function readProfiles(raw){
+  const value=JSON.parse(raw||'null');
+  return value&&Array.isArray(value.profiles)?value:null;
+}
+async function restore(){
+  let saved;
+  try{saved=readProfiles(localStorage.getItem(key))}catch{}
+  if(!saved){
+    try{saved=readProfiles(await backupAccess())}catch{}
+  }
+  if(saved){db=saved;save()}
+}
+function save(){
+  const snapshot=JSON.stringify(db);
+  let localSaved=false;
+  try{localStorage.setItem(key,snapshot);localSaved=localStorage.getItem(key)===snapshot}catch{}
+  const report=ok=>{
+    storageOK=ok;
+    storageMessage=ok?'':'이 브라우저에서 기록을 저장하지 못했어요. 이 탭을 닫으면 기록이 사라질 수 있어요.';
+    const el=$('storageStatus');
+    if(el)el.textContent=storageMessage;
+  };
+  report(localSaved);
+  backupQueue=backupQueue.then(()=>backupAccess(snapshot)).then(()=>report(true),()=>report(localSaved));
+}
 const profile=()=>db.profiles.find(p=>p.id===db.active);
 function newProfile(name){const p={id:makeId(),name,records:{},history:[],session:null};db.profiles.push(p);db.active=p.id;save();return p}
 function full(w){return hasExample(w)?w.sentence.replace('____',()=>w.answer):''}
@@ -277,5 +323,5 @@ function weakPage(scope='weak',filters={}){
  window.scrollTo(0,0);
 }
 function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · 이 기기에 저장</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
-$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore();book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();load();
+$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore().then(()=>{book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();load();});
 })();</script></html>
