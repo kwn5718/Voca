@@ -28,7 +28,104 @@ body.testing{height:100vh;height:100dvh;height:var(--test-height,100dvh);overflo
 
 .example-study{border-left:3px solid #d9ccef;padding:4px 0 4px 11px;margin:10px 0}.example-study p{margin:3px 0}.example-study button{font-size:12px;padding:4px 8px;margin-left:3px}
 .cloze-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.cloze-inputs label{display:block;font-size:12px;color:#555361}.cloze-inputs label span{display:block;margin:0 0 2px}.test .cloze-inputs input{min-width:0;width:100%;padding:7px 8px}
-</style><main><header><div class="row between"><h1>단어왕대회</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
+[hidden]{display:none!important}
+#googleName{overflow-wrap:anywhere}
+#rememberRow{margin-top:10px;font-size:14px}
+#rememberRow label{display:inline-flex;align-items:center;gap:6px;padding:6px 0;font-weight:600}
+#remember{width:18px;height:18px;accent-color:#6651a8;margin:0}
+#rememberRow small{display:block;font-size:13px}
+#syncState{line-height:1.5}
+#syncState{display:block;margin-top:8px}
+button.star{padding:0;min-width:44px;height:44px;color:#635b78;background:transparent;border:0;font-size:27px;vertical-align:middle}
+button.star[aria-pressed=true]{color:#ad6300;background:#fff5dc}
+#myWords{margin:10px 0 4px}#myWords:not(.primary){color:#593a93;background:#f6f2ff;border-color:#d4c8f5}
+</style><script>
+// Configure only after deploying the owner-only rules to the academy project.
+const firebaseConfig = {
+  apiKey: 'AIzaSyDWYZqRvuru26vaCKpQstxUEMZyE-vuzZM',
+  authDomain: 'onlyone-voca.firebaseapp.com',
+  projectId: 'onlyone-voca',
+  appId: '1:119784483622:web:73d451d286ac0a1c27afe7'
+};
+
+async function connectGoogle(config) {
+  const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
+  const [core, authApi, store] = await Promise.all([
+    import(base + 'firebase-app.js'),
+    import(base + 'firebase-auth.js'),
+    import(base + 'firebase-firestore.js')
+  ]);
+  const app = core.initializeApp(config, 'voca-contest');
+  const auth = authApi.initializeAuth(app, {
+    persistence: [authApi.indexedDBLocalPersistence, authApi.browserLocalPersistence, authApi.inMemoryPersistence],
+    popupRedirectResolver: authApi.browserPopupRedirectResolver
+  });
+  const provider = new authApi.GoogleAuthProvider();
+  provider.setCustomParameters({prompt: 'select_account'});
+  const database = store.getFirestore(app);
+  const reference = uid => store.doc(database, 'vocaContestStudents', uid);
+
+  const identity = user => user ? {uid:user.uid, email:user.email} : null;
+  await auth.authStateReady();
+  return {
+    current: () => identity(auth.currentUser),
+    watch: listener => authApi.onAuthStateChanged(auth, user => listener(identity(user))),
+    remember: enabled => authApi.setPersistence(auth, enabled
+      ? authApi.indexedDBLocalPersistence : authApi.inMemoryPersistence),
+    async login() {
+      const {user} = await authApi.signInWithPopup(auth, provider);
+      return identity(user);
+    },
+    logout: () => authApi.signOut(auth),
+    async read(uid) {
+      const snap = await store.getDocFromServer(reference(uid));
+      if (!snap.exists()) return null;
+      const {version, payload, format} = snap.data();
+      const bytes = payload.toUint8Array();
+      let stream = new Blob([bytes]).stream();
+      if (format === 'gzip') stream = stream.pipeThrough(new DecompressionStream('gzip'));
+      const value = await new Response(stream).json();
+      if (!Number.isSafeInteger(version) || version < 1 || !value.profile?.id ||
+          !value.profile.records || !Array.isArray(value.profile.history)) {
+        throw new Error('Invalid saved profile');
+      }
+      return {version, value};
+    },
+    async write(uid, version, json) {
+      const format = typeof CompressionStream === 'function' &&
+        typeof DecompressionStream === 'function' ? 'gzip' : 'json';
+      let stream = new Blob([json]).stream();
+      if (format === 'gzip') stream = stream.pipeThrough(new CompressionStream('gzip'));
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (bytes.length > 980000) throw new Error('size');
+      const payload = store.Bytes.fromUint8Array(bytes);
+      const ref = reference(uid);
+      await store.runTransaction(database, async transaction => {
+        const snap = await transaction.get(ref);
+        const current = snap.exists() ? snap.data().version : 0;
+        if (current !== version) throw new Error('conflict');
+        transaction.set(ref, {version: version + 1, format, payload});
+      });
+    }
+  };
+}
+
+if (firebaseConfig) window.vocaGoogle = connectGoogle(firebaseConfig).catch(() => null);
+
+</script><main><header><div class="row between"><h1>단어왕대회</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><section class="panel" id="accountBar" hidden>
+  <div class="row between">
+    <strong id="googleName"></strong>
+    <button id="googleLogin" class="primary">Google로 로그인</button>
+    <button id="googleLogout" hidden>로그아웃</button>
+  </div>
+  <div id="rememberRow">
+    <label><input type="checkbox" id="remember" checked aria-describedby="sharedNote">이 기기에서 로그인 유지</label>
+    <small id="sharedNote">공용 기기라면 체크를 해제하고 로그인하세요.</small>
+  </div>
+  <button id="retryLogin" hidden>계정 다시 불러오기</button>
+  <small id="syncState" role="status"></small>
+  <button id="retryCloud" hidden>다시 저장</button>
+</section><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
 function loadSpeechVoices(){try{speechVoices=window.speechSynthesis.getVoices()||[]}catch(e){speechVoices=[]}}
 if('speechSynthesis' in window){loadSpeechVoices();window.speechSynthesis.addEventListener('voiceschanged',loadSpeechVoices);window.addEventListener('pageshow',loadSpeechVoices)}
 function speak(text){
@@ -102,8 +199,267 @@ function dayAt(d,offset=0){return new Date(d.getTime()+9*3600000+offset*86400000
 function today(){return dayAt(now())}
 function clock(){ $('clock').textContent=fmt(now())+' · '+(clockBase===null?'기기 시간 (미인증)':'서버 응답 기준 시간')}
 async function syncClock(){try{const h=await fetch(location.pathname+'?clock='+Math.random(),{method:'HEAD',cache:'no-store'});const t=Date.parse(h.headers.get('date')||'');if(h.ok&&Number.isFinite(t)){clockBase=t;clockPerf=performance.now();clock()}}catch(e){}}
-function restore(){try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Array.isArray(v.profiles))db=v;localStorage.setItem(key,JSON.stringify(db))}catch(e){storageOK=false;storageMessage='이 브라우저에서 기록을 저장할 수 없습니다. 일반 Safari 창에서 다시 접속해 주세요.'}}
-function save(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true;storageMessage=''}catch(e){storageOK=false;storageMessage='기기 저장에 실패했습니다. 현재 기록이 창을 닫으면 사라질 수 있습니다.'}const el=$('storageStatus');if(el)el.textContent=storageMessage}
+let backupQueue=Promise.resolve();
+let backupConnection;
+function openBackup(){
+  if(!backupConnection) backupConnection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('voca-student-storage',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('profiles');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Storage is blocked'));
+  });
+  return backupConnection;
+}
+async function backupAccess(snapshot){
+  const connection=await openBackup();
+  return new Promise((resolve,reject)=>{
+    const writing=snapshot!==undefined;
+    const tx=connection.transaction('profiles',writing?'readwrite':'readonly');
+    const rows=tx.objectStore('profiles');
+    const request=writing?rows.put(snapshot,key):rows.get(key);
+    tx.oncomplete=()=>resolve(request.result);
+    tx.onabort=tx.onerror=()=>reject(tx.error);
+  });
+}
+function readProfiles(raw){
+  const value=JSON.parse(raw||'null');
+  return value&&Array.isArray(value.profiles)?value:null;
+}
+async function restore(){
+  let saved;
+  try{saved=readProfiles(localStorage.getItem(key))}catch{}
+  if(!saved){
+    try{saved=readProfiles(await backupAccess())}catch{}
+  }
+  if(saved){db=saved;save()}
+}
+let googleService, account, pendingSave, saveTimer;
+let version = 0, savedJson = '', syncText = '';
+const accountBar = $('accountBar');
+const dashboard = $('app');
+
+function accountStatus(message) {
+  syncText = message;
+  $('syncState').textContent = message;
+  $('retryCloud').hidden = !message.startsWith('저장 실패');
+}
+function accountView() {
+  $('rememberRow').hidden = !!account;
+  $('retryLogin').hidden = true;
+  $('googleLogin').hidden = !!account;
+  $('googleLogout').hidden = !account;
+  $('googleName').textContent = account ? account.email : '다른 기기에서 이어하기';
+  accountStatus(account ? '계정 저장 완료' : '처음에는 기존 프로필이 보이는 브라우저에서 로그인하세요. 계정에 연결한 뒤에는 로그인하고 공부해야 다른 기기에서도 기록이 이어져요.');
+}
+function accountData() {
+  return JSON.stringify({book, profile: profile()});
+}
+function dirty() {
+  return !!account && accountData() !== savedJson;
+}
+function scheduleSave() {
+  if (!dirty()) return;
+  accountStatus('계정에 저장 중…');
+  if (!q || q.phase !== "question") { flushAccount(); return; }
+  if (!saveTimer) saveTimer = setTimeout(flushAccount, 60000);
+}
+async function flushAccount() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (pendingSave) return pendingSave;
+  if (!dirty()) return true;
+  pendingSave = (async () => {
+    try {
+      while (dirty()) {
+        const snapshot = accountData();
+        await googleService.write(account.uid, version, snapshot);
+        savedJson = snapshot;
+        version++;
+      }
+      accountStatus('계정 저장 완료');
+      return true;
+    } catch (error) {
+      const reason = error.message === 'conflict' ? '다른 창에서 기록을 변경했어요. 현재 창의 변경은 저장되지 않았어요.' :
+        error.message === 'size' ? '기록 용량을 초과했어요. 선생님에게 알려 주세요.' : '연결을 확인하고 다시 시도해 주세요.';
+      accountStatus('저장 실패 · ' + reason);
+      return false;
+    } finally {
+      pendingSave = null;
+    }
+  })();
+  return pendingSave;
+}
+function lockAccount(busy) {
+  dashboard.inert = busy;
+  $('remember').disabled = busy;
+  $('retryLogin').disabled = busy;
+  $('home').disabled = busy;
+  $('googleLogin').disabled = busy;
+  $('googleLogout').disabled = busy;
+}
+function chooseProfile(email) {
+  return new Promise(resolve => {
+    const box = document.createElement('dialog');
+    box.className = 'voca-modal';
+    box.innerHTML = '<h2>내 기록 연결</h2><p></p><div class="modal-body"></div><div class="modal-actions"><button>취소</button></div>';
+    box.querySelector('p').textContent = email + ' 계정에 본인의 대회 프로필과 오답, 학습 기록, 진행 상황을 복사합니다. 선택한 프로필 하나만 Firebase에 저장하며, 이 기기의 원본은 그대로 남아요. 본인 기록이 안 보인다면 취소하고 기존 브라우저에서 다시 시도하세요.';
+    const list = box.querySelector('.modal-body');
+    let chosen = null;
+    function select(p) {
+      if (!confirm(p.name + ' 프로필을 ' + email + '에 연결할까요?')) return;
+      chosen = structuredClone(p);
+      box.close();
+    }
+    for (const p of db.profiles) {
+      const button = document.createElement('button');
+      button.className = 'wide';
+      button.textContent = p.name + ' · 학습 기록 ' + p.history.length + '건';
+      button.onclick = () => select(p);
+      list.append(button);
+    }
+    const add = document.createElement('button');
+    add.className = 'wide';
+    add.textContent = '새 학습 프로필로 시작';
+    add.onclick = () => {
+      const name = prompt('사용할 별명')?.trim().slice(0,20);
+      if (name) select({id:makeId(), name, records:{}, history:[], session:null});
+    };
+    list.append(add);
+    box.querySelector('.modal-actions button').onclick = () => box.close();
+    box.onclose = () => { box.remove(); resolve(chosen); };
+    document.body.append(box);
+    box.showModal();
+  });
+}
+let stopWatching;
+function clearSignedInView() {
+  stopWatching?.();
+  clearTimeout(saveTimer);
+  account = null;
+  db = {active:null,profiles:[]};
+  q = null;
+  dashboard.replaceChildren?.();
+  document.querySelector?.('.voca-modal')?.remove();
+  accountBar.hidden = true;
+  location.reload();
+}
+async function loginGoogle(restored = null) {
+  lockAccount(true);
+  try {
+    const user = restored || await googleService.login();
+    accountStatus('계정에서 학습 기록을 불러오는 중…');
+    const remote = await googleService.read(user.uid);
+    if (googleService.current && googleService.current()?.uid !== user.uid) throw Error('changed');
+    let value = remote?.value;
+    if (!remote) {
+      const selected = await chooseProfile(user.email);
+      if (!selected) { await googleService.logout(); accountView(); return false; }
+      value = {book, profile:selected};
+      await googleService.write(user.uid, 0, JSON.stringify(value));
+    }
+    const p = value.profile;
+    if (googleService.current && googleService.current()?.uid !== user.uid) throw Error('changed');
+    account = user;
+    dashboard.hidden = false;
+    stopWatching = googleService.watch?.(next => {
+      if (account && next?.uid !== account.uid) clearSignedInView();
+    });
+    version = remote?.version || 1;
+    db = {active:p.id, profiles:[p], book:value.book};
+    book = books.some(b=>b.id===value.book) ? value.book : 'contest';
+    savedJson = accountData();
+    count = '';
+    accountView();
+    await load();
+    return true;
+  } catch (error) {
+    if (googleService.current?.() && !account) {
+      accountBar.hidden = false;
+      $('rememberRow').hidden = $('googleLogin').hidden = true;
+      $('retryLogin').hidden = $('googleLogout').hidden = false;
+      accountStatus('계정 기록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도하거나 로그아웃하세요.');
+      dashboard.hidden = true;
+      return true;
+    }
+    accountView();
+    accountStatus('연결을 완료하지 못했어요. Safari 또는 Chrome 일반 탭에서 팝업 허용과 인터넷 연결을 확인해 주세요.');
+    return false;
+  } finally { lockAccount(false); }
+}
+async function logoutGoogle() {
+  lockAccount(true);
+  try {
+    if (!await flushAccount() && !confirm('저장되지 않은 계정 기록이 사라집니다. 로그아웃할까요?')) return;
+    await googleService.logout();
+    if (account || dashboard.hidden) clearSignedInView();
+  } catch { accountStatus('로그아웃을 다시 시도해 주세요.'); }
+  finally { lockAccount(false); }
+}
+async function setupAccount() {
+  if (!window.vocaGoogle) return false;
+  lockAccount(true);
+  accountBar.hidden = false;
+  $('googleLogin').hidden = $('rememberRow').hidden = true;
+  accountStatus('로그인 상태를 확인하고 있어요…');
+  let timer;
+  try {
+    googleService = await Promise.race([window.vocaGoogle, new Promise(resolve => {
+      timer = setTimeout(() => resolve(null), 9000);
+    })]);
+  } finally { clearTimeout(timer); }
+  if (!googleService) {
+    lockAccount(false);
+    $('retryLogin').hidden = false;
+    $('retryLogin').onclick = () => location.reload();
+    accountStatus('구글 계정 연결을 확인할 수 없어 기기 기록만 표시합니다. 인터넷 연결 후 새로고침하세요.');
+    return false;
+  }
+  $('googleLogin').onclick = () => loginGoogle();
+  $('googleLogout').onclick = logoutGoogle;
+  $('retryCloud').onclick = flushAccount;
+  $('retryLogin').onclick = () => location.reload();
+  $('remember').onchange = async () => {
+    const enabled = $('remember').checked;
+    lockAccount(true);
+    try {
+      await googleService.remember(enabled);
+      accountStatus(enabled ? '이 브라우저에서 다음에 자동으로 로그인해요.' : '이 페이지를 닫거나 새로고침하면 로그인이 풀려요.');
+    } catch {
+      $('remember').checked = !enabled;
+      accountStatus('로그인 유지 설정을 바꾸지 못했어요. 공용 기기라면 로그인하지 마세요.');
+    } finally { lockAccount(false); }
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && account) flushAccount()});
+  window.addEventListener('online',()=>{if(account) flushAccount()});
+  window.addEventListener('beforeunload',event=>{
+    if (dirty() || pendingSave) {event.preventDefault();event.returnValue='';}
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && account && googleService.current()?.uid !== account.uid) clearSignedInView();
+  });
+  const user = googleService.current();
+  if (user) return loginGoogle(user);
+  accountView();
+  lockAccount(false);
+  return false;
+}
+
+function save(){
+  if(account){scheduleSave();return}
+  const snapshot=JSON.stringify(db);
+  let localSaved=false;
+  try{localStorage.setItem(key,snapshot);localSaved=localStorage.getItem(key)===snapshot}catch{}
+  const report=ok=>{
+    if(account) return;
+    storageOK=ok;
+    storageMessage=ok?'':'이 브라우저에서 기록을 저장하지 못했어요. 이 탭을 닫으면 기록이 사라질 수 있어요.';
+    const el=$('storageStatus');
+    if(el)el.textContent=storageMessage;
+  };
+  report(localSaved);
+  backupQueue=backupQueue.then(()=>backupAccess(snapshot)).then(()=>report(true),()=>report(localSaved));
+}
 const profile=()=>db.profiles.find(p=>p.id===db.active);
 function newProfile(name){const p={id:makeId(),name,records:{},history:[],session:null};db.profiles.push(p);db.active=p.id;save();return p}
 function full(w,i=0){return renderFull(exampleAt(w,i))}
@@ -138,7 +494,7 @@ function showWordDetails(w){showModal('단어 정보',[w.word+' · '+w.meaning,.
 function updateTestHeight(){const h=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--test-height',Math.round(h)+'px');fitTest()}
 function fitTest(){const t=app.querySelector('.test'),main=t?.querySelector('.test-main');if(!t||!main)return;t.classList.remove('compact');if(main.scrollHeight>main.clientHeight+2)t.classList.add('compact')}
 window.visualViewport?.addEventListener('resize',updateTestHeight);window.addEventListener('resize',updateTestHeight);
-function clearView(){notice.textContent='';document.body.classList.remove('testing');q=null;$('home').textContent='홈'}
+function clearView(){accountBar.hidden=true;notice.textContent='';document.body.classList.remove('testing');q=null;$('home').textContent='홈'}
 function commitRound(session){
   // Existing sessions from earlier releases were already recorded; never count them twice.
   if(!session||!session.deferredRecords)return;
@@ -164,17 +520,17 @@ function exitSession(session,onEnd=home,continuing=()=>{}){
     {label:'잠시 나가기 (이어 풀기 저장)',run:()=>{q=session;persist();home()}}
   ]);
 }
-const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 고등부·고3 수능 단어장 추가</summary><ul><li>고등부: DAY 1~40 · 2,000개 및 예문 2,528개</li><li>고3 수능: DAY 1~30 · 3,000개 및 예문 3,619개</li><li>초등부·중등부 단어장도 이용 가능해요.</li><li>홈의 단어장 변경 버튼으로 내 학습 단어장을 선택하세요.</li><li>단어 암기에서 모든 예문과 해석 확인</li><li>예문 빈칸 + 해석: 문장에 쓰인 정확한 형태로 입력</li><li>기존 VOCA와 학습 기록은 별도로 저장됩니다.</li></ul></details></section>';
+const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 구글 로그인 안내</summary><ul><li>☆을 누르면 나의 오답 단어장 → 나만의 단어장에서 따로 공부할 수 있어요. 맞혀도 별은 남아요.</li><li>개인 기기에서는 로그인 유지가 가능해요. 처음에는 기존 대회 프로필이 보이는 브라우저에서 연결하세요.</li><li>고등부: DAY 1~40 · 2,000개 및 예문 2,528개</li><li>고3 수능: DAY 1~30 · 3,000개 및 예문 3,619개</li><li>초등부·중등부 단어장도 이용 가능해요.</li><li>홈의 단어장 변경 버튼으로 내 학습 단어장을 선택하세요.</li><li>단어 암기에서 모든 예문과 해석 확인</li><li>예문 빈칸 + 해석: 문장에 쓰인 정확한 형태로 입력</li><li>기존 VOCA와 학습 기록은 별도로 저장됩니다.</li></ul></details></section>';
 
-function home(){clearView();const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
-app.innerHTML=updateNotice+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div>'+(books.length>1?'<button id="bookChange">단어장 변경</button>':'')+'</div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">현재 기기 · 이 브라우저에 자동 저장</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
+function home(){clearView();if(account) flushAccount();accountBar.hidden=!window.vocaGoogle;const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
+app.innerHTML=updateNotice+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div>'+(books.length>1?'<button id="bookChange">단어장 변경</button>':'')+'</div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">'+(account?'구글 계정으로 학습 중 · 공용 기기에서는 로그아웃해 주세요.':'현재 기기 · 이 브라우저에 자동 저장')+'</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(account?'':storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
 '<section class="panel"><h2>나의 복습</h2><div class="metrics"><div><small>취약 단어</small><strong>'+s.weak.length+'</strong></div><div><small>오늘 복습</small><strong>'+s.due.length+'</strong></div><div><small>완료 기록</small><strong>'+(p?.history.length||0)+'</strong></div></div><div class="grid"><button id="weak" '+(!p?'disabled':'')+'>나의 오답 단어장</button><button id="due" '+(!p||!s.due.length?'disabled':'')+'>오늘 복습 시작</button><button id="history" '+(!p?'disabled':'')+'>학습 기록 · 인증</button></div></section>'+
 '<section class="panel"><h2>학습 범위</h2><p class="muted">'+(loading?'단어장 불러오는 중…':(words.length?'공용 단어장 · '+words.length+'개':'대회용 단어를 등록하면 학습할 수 있어요.'))+'</p><div class="row"><button id="all">전체 선택</button><button id="none">선택 해제</button></div><div class="days">'+all.map(d=>'<label><input type="checkbox" value="'+esc(d)+'" '+(days.has(d)?'checked':'')+'>'+esc(d)+'</label>').join('')+'</div><label class="label">출제 개수 (빈칸이면 전체)</label><input id="count" type="number" min="1" step="1" placeholder="전체 출제" value="'+esc(count)+'"><p id="range"></p></section><section class="panel"><h2>학습 모드</h2>'+learningNote+'<p class="muted">예문 빈칸은 선택한 단어당 1문제씩 출제되며, 예문이 여러 개이면 무작위로 선택돼요.</p>'+'<div class="grid">'+availableModes(words).map(([k,v])=>'<button data-mode="'+k+'">'+esc(v)+'</button>').join('')+'</div>'+(!p?'<p class="muted">먼저 프로필을 만들어 주세요.</p>':'')+'</section>';
-if($('bookChange'))$('bookChange').onclick=bookPicker;$('profiles').onclick=profiles;if($('create'))$('create').onclick=profiles;if($('resume'))$('resume').onclick=()=>resume();$('weak').onclick=()=>weakPage('weak');$('due').onclick=()=>reviewModePage(s.due.map(([id])=>byId.get(id)),'오늘 복습 단어',home);$('history').onclick=historyPage;
+if($('bookChange'))$('bookChange').onclick=bookPicker;$('profiles').hidden=!!account;$('profiles').onclick=profiles;if($('create'))$('create').onclick=profiles;if($('resume'))$('resume').onclick=()=>resume();$('weak').onclick=()=>weakPage('weak');$('due').onclick=()=>reviewModePage(s.due.map(([id])=>byId.get(id)),'오늘 복습 단어',home);$('history').onclick=historyPage;
 app.querySelectorAll('.days input').forEach(c=>c.onchange=()=>{c.checked?days.add(c.value):days.delete(c.value);refresh()});$('all').onclick=()=>{days=new Set(all);home()};$('none').onclick=()=>{days.clear();home()};$('count').oninput=e=>{count=e.target.value;refresh()};app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>b.dataset.mode==='mixed'?mixedPage():start(b.dataset.mode));refresh()}
 function profiles(){
   clearView();
-  app.innerHTML='<section class="panel"><h2>학생별 프로필</h2><p class="muted">다른 학생과 이름이 같아도 괜찮아요! 실명이나 별명을 자유롭게 사용하세요.</p><div class="profile-info"><p>• 학습 기록은 현재 기기와 브라우저에만 저장됩니다.</p><p>• 같은 기기와 브라우저를 여러 학생이 공유할 때만 서로 다른 프로필 이름이 필요합니다.</p><p>• 다른 기기와 기록이 연동되지 않으며, 브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다.</p></div><h3 class="profile-subtitle">내 프로필 목록</h3>'+(db.profiles.length?db.profiles.map(p=>'<div class="row profile-line"><button class="profile-choice" data-profile="'+esc(p.id)+'">'+esc(p.name)+(p.id===db.active?' · 사용 중':'')+'</button><button class="reset-btn" data-delete-profile="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 프로필 삭제">삭제</button></div>').join(''):'<p class="muted">아직 등록된 프로필이 없어요.</p>')+'<form id="newprofile"><label class="label" for="name">새 프로필 이름</label><input id="name" maxlength="24" required placeholder="학생 이름 또는 별명"><button class="primary wide">프로필 만들기</button></form><p class="warn" id="storageStatus">'+esc(storageMessage)+'</p><button id="back" class="wide">돌아가기</button></section>';
+  app.innerHTML='<section class="panel"><h2>학생별 프로필</h2><p class="muted">다른 학생과 이름이 같아도 괜찮아요! 실명이나 별명을 자유롭게 사용하세요.</p><div class="profile-info"><p>• 학습 기록은 현재 기기와 브라우저에만 저장됩니다.</p><p>• 같은 기기와 브라우저를 여러 학생이 공유할 때만 서로 다른 프로필 이름이 필요합니다.</p><p>• 다른 기기와 기록이 연동되지 않으며, 브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다.</p></div><h3 class="profile-subtitle">내 프로필 목록</h3>'+(db.profiles.length?db.profiles.map(p=>'<div class="row profile-line"><button class="profile-choice" data-profile="'+esc(p.id)+'">'+esc(p.name)+(p.id===db.active?' · 사용 중':'')+'</button><button class="reset-btn" data-delete-profile="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 프로필 삭제">삭제</button></div>').join(''):'<p class="muted">아직 등록된 프로필이 없어요.</p>')+'<form id="newprofile"><label class="label" for="name">새 프로필 이름</label><input id="name" maxlength="24" required placeholder="학생 이름 또는 별명"><button class="primary wide">프로필 만들기</button></form><p class="warn" id="storageStatus">'+esc(account?'':storageMessage)+'</p><button id="back" class="wide">돌아가기</button></section>';
   app.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{db.active=b.dataset.profile;save();home()});
   app.querySelectorAll('[data-delete-profile]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.deleteProfile,p=db.profiles.find(x=>x.id===id);
@@ -195,10 +551,54 @@ function distractors(w){const accepted=new Set(aliases(w.meaning)),used=new Set(
 function start(mode,list=null,types=mix){const p=profile();if(!p){profiles();return}const l=list?shuffle(list.filter(Boolean)):shuffle(pool()).slice(0,size(pool().length));if(!l.length){notice.textContent='먼저 학습할 단어를 선택해 주세요.';return}if(mode==='cloze'&&!l.every(hasExample)){notice.textContent='이 범위에는 예문 데이터가 없습니다.';return}types=types.filter(t=>availableTestModes(l).includes(t));if(mode==='mixed'&&!types.length){notice.textContent='가능한 유형을 선택해 주세요.';return}if(mode==='study'){study(l);return}if(getSession(p)){exitSession(getSession(p),()=>start(mode,l,types),resume);return;}
 const cycle=shuffle(types.length?types:['meaning']);const items=l.map((w,i)=>{const m=mode==='mixed'?cycle[i%cycle.length]:mode;return {id:w.id,mode:m,...(m==='cloze'?{exampleIndex:Math.floor(Math.random()*examplesOf(w).length)}:{})}});q={id:makeId(),book,mode,items,initial:items.map(x=>({...x})),index:0,results:[],rounds:[],round:1,phase:'question',deferredRecords:true,appliedResults:0,usedHint:false,checked:false,started:now().getTime(),startedVerified:clockBase!==null,choices:null,flipped:false,scope:[...new Set(l.map(w=>w.day))],attempts:0,hintCount:0,manualCount:0};persist();syncClock();question()}
 function resume(){q=getSession(profile());if(!q||!q.items?.length||q.items.some(x=>!byId.has(x.id))){q=null;notice.textContent='이전 학습을 불러올 수 없습니다.';return}if(!q.deferredRecords){q.deferredRecords=true;q.appliedResults=q.results.length;persist()}if(q.phase==='round')result();else if(q.mode==='flash'&&q.checked)advance();else question()}
+function starred(w){return profile()?.favorites?.[book]?.[w.id]===true}
+function favorites(){return words.filter(starred)}
+function star(w){
+ const yes=starred(w);
+ return '<button type="button" class="star" data-star="'+esc(w.id)+'" aria-label="'+esc(w.word)+' 즐겨찾기" aria-pressed="'+yes+'">'+(yes?'★':'☆')+'</button>'
+}
+function folderButton(active=false){
+ return '<button id="myWords" class="wide '+(active?'primary':'')+'" aria-pressed="'+active+'">★ 나만의 단어장 · '+favorites().length+'개</button>'
+}
+function toggleStar(w){
+ const p=profile();if(!p)return;
+ const group=((p.favorites??={})[book]??={});
+ if(starred(w))delete group[w.id];else group[w.id]=true;
+ save();
+}
+function bindStars(inFolder=false){
+ $('myWords').onclick=()=>myWords();
+ app.querySelectorAll('[data-star]').forEach(button=>button.onclick=()=>{
+   const w=byId.get(button.dataset.star);
+   toggleStar(w);
+   const yes=starred(w);
+   button.textContent=yes?'★':'☆';
+   button.setAttribute('aria-pressed',String(yes));
+   $('myWords').textContent='★ 나만의 단어장 · '+favorites().length+'개';
+   if(inFolder){
+     button.closest('article').remove();
+     $('myStart').disabled=!favorites().length;
+     $('myEmpty').hidden=!!favorites().length;
+   }
+   if(!account&&!storageOK)notice.textContent=storageMessage;
+ });
+}
+function myWords(){
+ clearView();
+ const list=favorites();
+ app.innerHTML='<section class="panel"><h2>나의 오답 단어장</h2><div class="grid"><button id="weakTab">취약 단어</button><button id="allTab">누적 오답</button></div>'+folderButton(true)+
+ '<p class="muted">'+esc(bookInfo().name)+' · 테스트 결과와 관계없이 별을 다시 누를 때까지 남아요.</p><button id="myStart" class="primary wide" '+(list.length?'':'disabled')+'>즐겨찾기 단어 학습하기</button><p id="myEmpty" '+(list.length?'hidden':'')+'>단어 암기, 취약 단어, 누적 오답에서 ☆을 눌러 단어를 담아 보세요.</p>'+
+ list.map(w=>'<article><h3>'+esc(w.word)+' '+star(w)+' '+audio(w.word)+'</h3><small>'+esc(w.day)+'</small><p>'+esc(w.meaning)+'</p>'+hint(w)+'</article>').join('')+'</section>';
+ $('weakTab').onclick=()=>weakPage('weak');
+ $('allTab').onclick=()=>weakPage('all');
+ $('myStart').onclick=()=>reviewModePage(favorites(),'나만의 단어장',myWords);
+ bindStars(true);bindSounds();bindHints();window.scrollTo(0,0);
+}
 function study(list){
- clearView();app.innerHTML='<section class="panel"><h2>단어 암기 · '+list.length+'개</h2>'+learningNote+list.map(w=>'<article><h3>'+esc(w.word)+' '+audio(w.word)+'</h3><p>'+(w.pron?esc(w.pron)+' · ':'')+(w.pos?esc(w.pos)+' · ':'')+esc(w.meaning)+'</p>'+examplesOf(w).map((e,i)=>'<div class="example-study"><p>'+(examplesOf(w).length>1?'<b>'+(i+1)+'. </b>':'')+esc(renderFull(e))+' '+audio(renderFull(e),'예문')+'</p><p class="muted">'+esc(e.translation)+'</p></div>').join('')+((w.notes||[]).length?'<p class="learning-note">'+w.notes.map(esc).join(' · ')+'</p>':'')+'</article>').join('')+'</section>';bindSounds();window.scrollTo(0,0)
+ clearView();app.innerHTML='<section class="panel"><h2>단어 암기 · '+list.length+'개</h2>'+folderButton()+'<small>☆을 누르면 테스트 후에도 나만의 단어장에 남아요.</small>'+learningNote+list.map(w=>'<article><h3>'+esc(w.word)+' '+star(w)+' '+audio(w.word)+'</h3><p>'+(w.pron?esc(w.pron)+' · ':'')+(w.pos?esc(w.pos)+' · ':'')+esc(w.meaning)+'</p>'+examplesOf(w).map((e,i)=>'<div class="example-study"><p>'+(examplesOf(w).length>1?'<b>'+(i+1)+'. </b>':'')+esc(renderFull(e))+' '+audio(renderFull(e),'예문')+'</p><p class="muted">'+esc(e.translation)+'</p></div>').join('')+((w.notes||[]).length?'<p class="learning-note">'+w.notes.map(esc).join(' · ')+'</p>':'')+'</article>').join('')+'</section>';bindSounds();bindStars();window.scrollTo(0,0)
 }
 function question(){
+ accountBar.hidden=true;
  if(!q||q.index>=q.items.length)return;document.body.classList.add('testing');$('home').textContent='학습 종료';notice.textContent='';window.scrollTo(0,0);
  const item=q.items[q.index],w=byId.get(item.id),m=item.mode;if(m==='flash'){flashQuestion(w);return}
  const ex=m==='cloze'?exampleAt(w,item.exampleIndex):null;
@@ -235,9 +635,10 @@ function flashQuestion(w){
 function flashGrade(w,ok){if(q.checked)return;q.checked=true;q.results.push({id:w.id,mode:'flash',v:ok?'알고 있음':'모름',ok,expected:w.meaning,hint:q.usedHint,at:now().getTime()});q.attempts++;if(q.usedHint)q.hintCount++;if(!q.deferredRecords)record(w.id,ok,q.usedHint,true);persist();advance()}
 function advance(){q.index++;q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;if(q.index>=q.items.length){commitRound(q);q.phase='round';if(q.rounds.length<q.round){q.rounds.push({total:q.results.length,clean:q.results.filter(x=>x.ok&&!x.hint).length,assisted:q.results.filter(x=>x.ok&&x.hint).length,wrong:q.results.filter(x=>!x.ok).length})}persist();result()}else{persist();question()}}
 function snapshot(q){const first=q.rounds[0],last=q.rounds[q.rounds.length-1],complete=last.clean===last.total;return {id:q.id,book:q.book||book,name:profile().name,mode:q.mode,scope:q.scope,total:q.initial.length,first,rounds:q.rounds.slice(),attempts:q.attempts,hintCount:q.hintCount,manualCount:q.manualCount||0,remaining:last.total-last.clean,completed:complete,started:q.started,finished:now().getTime(),verified:q.startedVerified&&clockBase!==null}}
-function result(){document.body.classList.remove('testing');$('home').textContent='홈';const p=profile(),x=snapshot(q),pending=q.results.filter(a=>!a.ok||a.hint);let saved=p.history.find(a=>a.id===q.id);if(!saved){p.history.unshift(x);if(p.history.length>100)p.history.length=100;saved=x}else if(saved.rounds.length<q.rounds.length){Object.assign(saved,x)}save();
+function result(){
+ accountBar.hidden=!account;document.body.classList.remove('testing');$('home').textContent='홈';const p=profile(),x=snapshot(q),pending=q.results.filter(a=>!a.ok||a.hint);let saved=p.history.find(a=>a.id===q.id);if(!saved){p.history.unshift(x);if(p.history.length>100)p.history.length=100;saved=x}else if(saved.rounds.length<q.rounds.length){Object.assign(saved,x)}save();if(account) flushAccount();
 app.innerHTML=certificate(saved)+'<section class="panel"><h2>'+(!pending.length?'학습 완료':'미완성 단어 '+pending.length+'개')+'</h2><div class="metrics"><div><small>스스로 정답</small><strong>'+q.rounds.at(-1).clean+'</strong></div><div><small>힌트 후 정답</small><strong>'+q.rounds.at(-1).assisted+'</strong></div><div><small>오답</small><strong>'+q.rounds.at(-1).wrong+'</strong></div></div>'+(pending.length?'<button id="retry" class="primary wide">미완성 단어만 다시 학습</button>':'<p class="good feedback">'+(q.mode==='flash'?'모든 카드를 스스로 알고 있다고 체크했어요. 실제 테스트로 확인해 보세요.':'모든 문제를 힌트 없이 맞혔어요!')+'</p>')+'<button id="again" class="wide">전체 새로 시험</button><button class="wide" id="finish">홈으로</button></section>'+(pending.length?'<section class="panel"><h2>오답 · 힌트 단어</h2>'+pending.map(a=>{const w=byId.get(a.id);return '<article><strong>'+esc(w.word)+'</strong><p>정답: '+esc(a.expected)+' · 내 답: '+esc(a.v||'미입력')+'</p><p>'+esc(full(w,a.exampleIndex??0))+'</p><p>'+esc(translation(w,a.exampleIndex??0))+'</p>'+hint(w)+'</article>'}).join('')+'</section>':'');bindHints();if($('retry'))$('retry').onclick=()=>{q.items=shuffle(pending.map(a=>({id:a.id,mode:a.mode,...(a.mode==='cloze'?{exampleIndex:a.exampleIndex??0}:{})})));q.index=0;q.results=[];q.deferredRecords=true;q.appliedResults=0;q.round++;q.phase='question';q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;persist();question()};$('again').onclick=()=>{const old=q;setSession(p,null);save();start(old.mode,old.initial.map(a=>byId.get(a.id)),[...new Set(old.initial.map(a=>a.mode))])};$('finish').onclick=()=>{setSession(p,null);save();home()};window.scrollTo(0,0)}
-function certificate(x){const first=x.first,rate=Math.round((first.clean+first.assisted)/x.total*100),independent=Math.round(first.clean/x.total*100),secs=Math.max(0,Math.round((x.finished-x.started)/1000)),percent=Math.round((x.total-x.remaining)/x.total*100);return '<section class="panel cert"><div class="certhead"><small>ONLYONE EDU · 단어왕대회</small><h2>학습 '+(x.completed?'완료':'중간')+' 인증</h2><div class="score">'+percent+'%</div><p>'+ (x.mode==='flash'?'자기평가 완료율':'힌트 없는 누적 통과율')+'</p></div><dl><dt>학생</dt><dd>'+esc(x.name)+'</dd><dt>단어장</dt><dd>'+esc(books.find(b=>b.id===(x.book||'contest'))?.name||'단어왕대회')+'</dd><dt>학습 범위</dt><dd>'+esc(x.scope.join(', '))+'</dd><dt>유형</dt><dd>'+esc(modes[x.mode])+'</dd><dt>최초 출제</dt><dd>'+x.total+'문제</dd><dt>최초 정답률</dt><dd>'+rate+'% (힌트 포함)</dd><dt>최초 스스로 정답</dt><dd>'+independent+'%</dd><dt>힌트 사용</dt><dd>'+x.hintCount+'문제 (누적)</dd>'+(x.manualCount?'<dt>직접 정답 처리</dt><dd>'+x.manualCount+'문제</dd>':'')+'<dt>오답 반복</dt><dd>'+(x.rounds.length-1)+'회</dd><dt>전체 응답</dt><dd>'+x.attempts+'회</dd><dt>시작</dt><dd>'+esc(fmt(new Date(x.started)))+'</dd><dt>종료</dt><dd>'+esc(fmt(new Date(x.finished)))+'</dd><dt>경과 시간</dt><dd>'+Math.floor(secs/60)+'분 '+secs%60+'초 (중단 포함)</dd></dl><div class="roundlist">'+x.rounds.map((a,i)=>'<div class="row between"><span>'+(i+1)+'차 · '+a.total+'문제</span><strong>'+a.clean+'개 스스로 통과</strong></div><div class="progress"><div style="width:'+a.clean/a.total*100+'%"></div></div>').join('')+'</div><small>기기 내 기록 · '+(x.verified?'서버 응답 시간 참고':'기기 시간 참고')+' · 공식 서버 인증 아님</small></section>'}
+function certificate(x){const first=x.first,rate=Math.round((first.clean+first.assisted)/x.total*100),independent=Math.round(first.clean/x.total*100),secs=Math.max(0,Math.round((x.finished-x.started)/1000)),percent=Math.round((x.total-x.remaining)/x.total*100);return '<section class="panel cert"><div class="certhead"><small>ONLYONE EDU · 단어왕대회</small><h2>학습 '+(x.completed?'완료':'중간')+' 인증</h2><div class="score">'+percent+'%</div><p>'+ (x.mode==='flash'?'자기평가 완료율':'힌트 없는 누적 통과율')+'</p></div><dl><dt>학생</dt><dd>'+esc(x.name)+'</dd><dt>단어장</dt><dd>'+esc(books.find(b=>b.id===(x.book||'contest'))?.name||'단어왕대회')+'</dd><dt>학습 범위</dt><dd>'+esc(x.scope.join(', '))+'</dd><dt>유형</dt><dd>'+esc(modes[x.mode])+'</dd><dt>최초 출제</dt><dd>'+x.total+'문제</dd><dt>최초 정답률</dt><dd>'+rate+'% (힌트 포함)</dd><dt>최초 스스로 정답</dt><dd>'+independent+'%</dd><dt>힌트 사용</dt><dd>'+x.hintCount+'문제 (누적)</dd>'+(x.manualCount?'<dt>직접 정답 처리</dt><dd>'+x.manualCount+'문제</dd>':'')+'<dt>오답 반복</dt><dd>'+(x.rounds.length-1)+'회</dd><dt>전체 응답</dt><dd>'+x.attempts+'회</dd><dt>시작</dt><dd>'+esc(fmt(new Date(x.started)))+'</dd><dt>종료</dt><dd>'+esc(fmt(new Date(x.finished)))+'</dd><dt>경과 시간</dt><dd>'+Math.floor(secs/60)+'분 '+secs%60+'초 (중단 포함)</dd></dl><div class="roundlist">'+x.rounds.map((a,i)=>'<div class="row between"><span>'+(i+1)+'차 · '+a.total+'문제</span><strong>'+a.clean+'개 스스로 통과</strong></div><div class="progress"><div style="width:'+a.clean/a.total*100+'%"></div></div>').join('')+'</div><small>'+(account?'구글 계정':'기기 내 기록')+' · '+(x.verified?'서버 응답 시간 참고':'기기 시간 참고')+' · 공식 서버 인증 아님</small></section>'}
 function reviewModePage(list,title,back,initialCount=''){
   clearView();
   const selected=list.filter(Boolean);
@@ -270,9 +671,9 @@ function weakPage(scope='weak',filters={}){
  const title=scope==='all'?'누적 오답 전체':'현재 취약 단어';
  const options=selected=>dayList.map(d=>'<option value="'+esc(d)+'" '+(d===selected?'selected':'')+'>'+esc(d)+'</option>').join('');
  const state={from:dayList[lo]||'',to:dayList[hi]||'',min:filters.min??'',max:filters.max??''};
- app.innerHTML='<section class="panel"><h2>나의 오답 단어장</h2>'+learningNote+'<div class="grid"><button id="weakTab" class="'+(scope==='weak'?'primary':'')+'" aria-pressed="'+(scope==='weak')+'">취약 단어 '+s.weak.length+'개</button><button id="allTab" class="'+(scope==='all'?'primary':'')+'" aria-pressed="'+(scope==='all')+'">누적 오답 '+all.length+'개</button></div><p class="muted">'+(scope==='weak'?'아직 스스로 맞히지 못한 단어예요.':'한 번이라도 틀렸거나 힌트를 사용한 단어예요.')+'</p><form id="filterForm"><div class="filter-grid"><label>시작 DAY<select id="filterFrom">'+options(state.from)+'</select></label><label>끝 DAY<select id="filterTo">'+options(state.to)+'</select></label><label>오답 최소 횟수<input id="filterMin" type="number" min="0" step="1" placeholder="전체" value="'+esc(state.min)+'"></label><label>오답 최대 횟수<input id="filterMax" type="number" min="0" step="1" placeholder="제한 없음" value="'+esc(state.max)+'"></label></div><p class="muted" style="font-size:12px">예: 2~2회 = 정확히 2회, 최소 3회 = 3회 이상. 힌트만 사용한 단어는 오답 0회예요.</p><div class="filter-actions"><button type="submit">범위 적용</button><button type="button" id="filterReset">필터 초기화</button></div></form><p class="filter-count">선택 범위 '+rows.length+'개 / 전체 '+base.length+'개</p><button id="reviewStart" class="primary wide" '+(rows.length?'':'disabled')+'>선택한 범위 학습하기</button></section><section class="panel"><div class="row between"><h2>'+title+' · '+rows.length+'개</h2><button id="resetWords" class="reset-btn" '+(rows.length?'':'disabled')+'>선택 범위 초기화</button></div>'+(rows.length?'<div class="row between"><label><input type="checkbox" id="selectAllWords"> 범위 전체 선택</label><button id="removeWords" class="reset-btn" disabled>선택 삭제 (0)</button></div>':'')+rows.map(([id,x])=>{const w=byId.get(id);return '<article><div class="row between"><label class="row"><input type="checkbox" data-remove-word="'+esc(id)+'"><strong>'+esc(w.word)+' · '+esc(w.day)+'</strong></label><small>'+(x.weak?'재학습 필요':'복습 예정')+'</small></div><p>'+esc(w.meaning)+' '+audio(w.word)+'</p><p>오답 '+x.wrong+'회 · 힌트 '+x.hinted+'회 · 다음 복습 '+esc(x.due||'-')+'</p>'+hint(w)+'</article>'}).join('')+(rows.length?'':'<p class="muted">'+(base.length?'설정한 조건에 해당하는 단어가 없어요. 범위를 조정해 주세요.':'등록된 단어가 없어요. 다시 틀리거나 힌트를 사용하면 자동으로 추가됩니다.')+'</p>')+'</section>';
+ app.innerHTML='<section class="panel"><h2>나의 오답 단어장</h2>'+learningNote+'<div class="grid"><button id="weakTab" class="'+(scope==='weak'?'primary':'')+'" aria-pressed="'+(scope==='weak')+'">취약 단어 '+s.weak.length+'개</button><button id="allTab" class="'+(scope==='all'?'primary':'')+'" aria-pressed="'+(scope==='all')+'">누적 오답 '+all.length+'개</button></div>'+folderButton()+'<p class="muted">'+(scope==='weak'?'아직 스스로 맞히지 못한 단어예요.':'한 번이라도 틀렸거나 힌트를 사용한 단어예요.')+'</p><form id="filterForm"><div class="filter-grid"><label>시작 DAY<select id="filterFrom">'+options(state.from)+'</select></label><label>끝 DAY<select id="filterTo">'+options(state.to)+'</select></label><label>오답 최소 횟수<input id="filterMin" type="number" min="0" step="1" placeholder="전체" value="'+esc(state.min)+'"></label><label>오답 최대 횟수<input id="filterMax" type="number" min="0" step="1" placeholder="제한 없음" value="'+esc(state.max)+'"></label></div><p class="muted" style="font-size:12px">예: 2~2회 = 정확히 2회, 최소 3회 = 3회 이상. 힌트만 사용한 단어는 오답 0회예요.</p><div class="filter-actions"><button type="submit">범위 적용</button><button type="button" id="filterReset">필터 초기화</button></div></form><p class="filter-count">선택 범위 '+rows.length+'개 / 전체 '+base.length+'개</p><button id="reviewStart" class="primary wide" '+(rows.length?'':'disabled')+'>선택한 범위 학습하기</button></section><section class="panel"><div class="row between"><h2>'+title+' · '+rows.length+'개</h2><button id="resetWords" class="reset-btn" '+(rows.length?'':'disabled')+'>선택 범위 초기화</button></div>'+(rows.length?'<div class="row between"><label><input type="checkbox" id="selectAllWords"> 범위 전체 선택</label><button id="removeWords" class="reset-btn" disabled>선택 삭제 (0)</button></div>':'')+rows.map(([id,x])=>{const w=byId.get(id);return '<article><div class="row between"><label class="row"><input type="checkbox" data-remove-word="'+esc(id)+'"><strong>'+esc(w.word)+' · '+esc(w.day)+'</strong></label>'+star(w)+'<small>'+(x.weak?'재학습 필요':'복습 예정')+'</small></div><p>'+esc(w.meaning)+' '+audio(w.word)+'</p><p>오답 '+x.wrong+'회 · 힌트 '+x.hinted+'회 · 다음 복습 '+esc(x.due||'-')+'</p>'+hint(w)+'</article>'}).join('')+(rows.length?'':'<p class="muted">'+(base.length?'설정한 조건에 해당하는 단어가 없어요. 범위를 조정해 주세요.':'등록된 단어가 없어요. 다시 틀리거나 힌트를 사용하면 자동으로 추가됩니다.')+'</p>')+'</section>';
  bindHints();bindSounds();
- $('weakTab').onclick=()=>weakPage('weak',state);$('allTab').onclick=()=>weakPage('all',state);
+ bindStars();$('weakTab').onclick=()=>weakPage('weak',state);$('allTab').onclick=()=>weakPage('all',state);
  const readFilters=()=>({from:$('filterFrom').value,to:$('filterTo').value,min:$('filterMin').value,max:$('filterMax').value});
  const applyFilters=()=>{const f=readFilters();if(f.min!==''&&f.max!==''&&Number(f.min)>Number(f.max)){showModal('오답 횟수 확인','최소 횟수는 최대 횟수보다 클 수 없어요.',[{label:'확인',primary:true}]);return}weakPage(scope,f)};
  $('filterForm').onsubmit=e=>{e.preventDefault();applyFilters()};$('filterReset').onclick=()=>weakPage(scope);
@@ -285,7 +686,7 @@ function weakPage(scope='weak',filters={}){
  function refreshSelection(){const n=chosen().length,b=$('removeWords'),a=$('selectAllWords');if(!b||!a)return;b.disabled=!n||$('reviewStart').disabled;b.textContent='선택 삭제 ('+n+')';a.checked=n>0&&n===boxes.length;a.indeterminate=n>0&&n<boxes.length}
  function remove(ids,reset){if(!ids.length)return;const message=title+' '+ids.length+'개를 '+(reset?'초기화':'삭제')+'할까요?\n'+(scope==='all'?'해당 단어는 취약 단어에서도 제외되고 오답·힌트 횟수가 초기화됩니다.':'누적 오답 목록과 오답·힌트 횟수는 유지됩니다.')+'\n학습 기록과 복습 일정은 유지됩니다.';if(!window.confirm(message))return;
    for(const id of ids){const x=p.records[id];if(!x)continue;x.weak=false;if(scope==='all'){x.wrong=0;x.hinted=0}}
-   save();weakPage(scope,state);notice.textContent=storageOK?'단어장을 정리했어요.':storageMessage;
+   save();weakPage(scope,state);notice.textContent=account?'정리 결과는 홈에서 저장 상태를 확인하세요.':storageOK?'단어장을 정리했어요.':storageMessage;
  }
  if($('selectAllWords'))$('selectAllWords').onchange=e=>{boxes.forEach(b=>b.checked=e.target.checked);refreshSelection()};
  boxes.forEach(b=>b.onchange=refreshSelection);
@@ -293,8 +694,9 @@ function weakPage(scope='weak',filters={}){
  $('resetWords').onclick=()=>remove(rows.map(([id])=>id),true);
  window.scrollTo(0,0);
 }
-function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · 이 기기에 저장</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'contest'))?.name||'단어왕대회')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
-$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to the vocabulary challenge.');restore();book=books.some(b=>b.id===db.book)?db.book:'contest';clock();setInterval(clock,1000);syncClock();load();
+function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · '+(account?'구글 계정':'이 기기')+'</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'contest'))?.name||'단어왕대회')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
+$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to the vocabulary challenge.');restore().then(async()=>{book=books.some(b=>b.id===db.book)?db.book:'contest';clock();setInterval(clock,1000);syncClock();if(!await setupAccount()) load();});
 })();</script></html>
+
 
 
