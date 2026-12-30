@@ -27,6 +27,11 @@ body.testing{height:100vh;height:100dvh;height:var(--test-height,100dvh);overflo
 @media(max-height:450px){.testing #clock{display:none}.test .progress{margin:0}.test .learning-note{font-size:10px}.test .prompt{font-size:21px}.test .choice{min-height:35px;padding:5px 7px;font-size:13px}.test #answerform input{padding:7px}.test #answerform .row button{min-height:36px}.test .flash-actions button,.test .result-controls button{min-height:36px}}
 [hidden]{display:none!important}
 #googleName{overflow-wrap:anywhere}
+#rememberRow{margin-top:10px;font-size:14px}
+#rememberRow label{display:inline-flex;align-items:center;gap:6px;padding:6px 0;font-weight:600}
+#remember{width:18px;height:18px;accent-color:#6651a8;margin:0}
+#rememberRow small{display:block;font-size:13px}
+#syncState{line-height:1.5}
 #syncState{display:block;margin-top:8px}
 </style><script>
 // Configure only after deploying the owner-only rules to the academy project.
@@ -46,7 +51,7 @@ async function connectGoogle(config) {
   ]);
   const app = core.initializeApp(config, 'voca-student');
   const auth = authApi.initializeAuth(app, {
-    persistence: authApi.inMemoryPersistence,
+    persistence: [authApi.indexedDBLocalPersistence, authApi.browserLocalPersistence, authApi.inMemoryPersistence],
     popupRedirectResolver: authApi.browserPopupRedirectResolver
   });
   const provider = new authApi.GoogleAuthProvider();
@@ -54,10 +59,16 @@ async function connectGoogle(config) {
   const database = store.getFirestore(app);
   const reference = uid => store.doc(database, 'vocaStudents', uid);
 
+  const identity = user => user ? {uid:user.uid, email:user.email} : null;
+  await auth.authStateReady();
   return {
+    current: () => identity(auth.currentUser),
+    watch: listener => authApi.onAuthStateChanged(auth, user => listener(identity(user))),
+    remember: enabled => authApi.setPersistence(auth, enabled
+      ? authApi.indexedDBLocalPersistence : authApi.inMemoryPersistence),
     async login() {
       const {user} = await authApi.signInWithPopup(auth, provider);
-      return {uid: user.uid, email: user.email};
+      return identity(user);
     },
     logout: () => authApi.signOut(auth),
     async read(uid) {
@@ -93,7 +104,7 @@ async function connectGoogle(config) {
   };
 }
 
-if (firebaseConfig) window.vocaGoogle = connectGoogle(firebaseConfig);
+if (firebaseConfig) window.vocaGoogle = connectGoogle(firebaseConfig).catch(() => null);
 
 </script><main><header><div class="row between"><h1>VOCA</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><section class="panel" id="accountBar" hidden>
   <div class="row between">
@@ -101,6 +112,11 @@ if (firebaseConfig) window.vocaGoogle = connectGoogle(firebaseConfig);
     <button id="googleLogin" class="primary">Google로 로그인</button>
     <button id="googleLogout" hidden>로그아웃</button>
   </div>
+  <div id="rememberRow">
+    <label><input type="checkbox" id="remember" checked aria-describedby="sharedNote">이 기기에서 로그인 유지</label>
+    <small id="sharedNote">공용 기기라면 체크를 해제하고 로그인하세요.</small>
+  </div>
+  <button id="retryLogin" hidden>계정 다시 불러오기</button>
   <small id="syncState" role="status"></small>
   <button id="retryCloud" hidden>다시 저장</button>
 </section><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
@@ -216,6 +232,8 @@ function accountStatus(message) {
   $('retryCloud').hidden = !message.startsWith('저장 실패');
 }
 function accountView() {
+  $('rememberRow').hidden = !!account;
+  $('retryLogin').hidden = true;
   $('googleLogin').hidden = !!account;
   $('googleLogout').hidden = !account;
   $('googleName').textContent = account ? account.email : '다른 기기에서 이어하기';
@@ -229,8 +247,8 @@ function dirty() {
 }
 function scheduleSave() {
   if (!dirty()) return;
-  if (!q || q.phase !== "question") { flushAccount(); return; }
   accountStatus('계정에 저장 중…');
+  if (!q || q.phase !== "question") { flushAccount(); return; }
   if (!saveTimer) saveTimer = setTimeout(flushAccount, 60000);
 }
 async function flushAccount() {
@@ -261,6 +279,8 @@ async function flushAccount() {
 }
 function lockAccount(busy) {
   dashboard.inert = busy;
+  $('remember').disabled = busy;
+  $('retryLogin').disabled = busy;
   $('home').disabled = busy;
   $('googleLogin').disabled = busy;
   $('googleLogout').disabled = busy;
@@ -299,20 +319,39 @@ function chooseProfile(email) {
     box.showModal();
   });
 }
-async function loginGoogle() {
+let stopWatching;
+function clearSignedInView() {
+  stopWatching?.();
+  clearTimeout(saveTimer);
+  account = null;
+  db = {active:null,profiles:[]};
+  q = null;
+  dashboard.replaceChildren?.();
+  document.querySelector?.('.voca-modal')?.remove();
+  accountBar.hidden = true;
+  location.reload();
+}
+async function loginGoogle(restored = null) {
   lockAccount(true);
   try {
-    const user = await googleService.login();
+    const user = restored || await googleService.login();
+    accountStatus('계정에서 학습 기록을 불러오는 중…');
     const remote = await googleService.read(user.uid);
+    if (googleService.current && googleService.current()?.uid !== user.uid) throw Error('changed');
     let value = remote?.value;
     if (!remote) {
       const selected = await chooseProfile(user.email);
-      if (!selected) { await googleService.logout(); return; }
+      if (!selected) { await googleService.logout(); accountView(); return false; }
       value = {book, profile:selected};
       await googleService.write(user.uid, 0, JSON.stringify(value));
     }
     const p = value.profile;
+    if (googleService.current && googleService.current()?.uid !== user.uid) throw Error('changed');
     account = user;
+    dashboard.hidden = false;
+    stopWatching = googleService.watch?.(next => {
+      if (account && next?.uid !== account.uid) clearSignedInView();
+    });
     version = remote?.version || 1;
     db = {active:p.id, profiles:[p], book:value.book};
     book = books.some(b=>b.id===value.book) ? value.book : 'priority';
@@ -320,9 +359,19 @@ async function loginGoogle() {
     count = '';
     accountView();
     await load();
+    return true;
   } catch (error) {
-    if (!account) await googleService.logout().catch(()=>{});
+    if (googleService.current?.() && !account) {
+      accountBar.hidden = false;
+      $('rememberRow').hidden = $('googleLogin').hidden = true;
+      $('retryLogin').hidden = $('googleLogout').hidden = false;
+      accountStatus('계정 기록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도하거나 로그아웃하세요.');
+      dashboard.hidden = true;
+      return true;
+    }
+    accountView();
     accountStatus('연결을 완료하지 못했어요. Safari 또는 Chrome 일반 탭에서 팝업 허용과 인터넷 연결을 확인해 주세요.');
+    return false;
   } finally { lockAccount(false); }
 }
 async function logoutGoogle() {
@@ -330,30 +379,57 @@ async function logoutGoogle() {
   try {
     if (!await flushAccount() && !confirm('저장되지 않은 계정 기록이 사라집니다. 로그아웃할까요?')) return;
     await googleService.logout();
-    account = null;
-    db = {active:null,profiles:[]};
-    q = null;
-    dashboard.replaceChildren?.();
-    accountBar.hidden = true;
-    location.reload();
+    if (account || dashboard.hidden) clearSignedInView();
   } catch { accountStatus('로그아웃을 다시 시도해 주세요.'); }
   finally { lockAccount(false); }
 }
-function setupAccount() {
-  if (!window.vocaGoogle) return;
-  window.vocaGoogle.then(service => {
-    googleService = service;
-    $('googleLogin').onclick = loginGoogle;
-    $('googleLogout').onclick = logoutGoogle;
-    $('retryCloud').onclick = flushAccount;
-    accountView();
-    accountBar.hidden = !$('bookChange') || !!q;
-  }).catch(()=>{notice.textContent='구글 로그인을 불러오지 못했어요. 새로고침해 주세요.'});
+async function setupAccount() {
+  if (!window.vocaGoogle) return false;
+  lockAccount(true);
+  accountBar.hidden = false;
+  $('googleLogin').hidden = $('rememberRow').hidden = true;
+  accountStatus('로그인 상태를 확인하고 있어요…');
+  let timer;
+  try {
+    googleService = await Promise.race([window.vocaGoogle, new Promise(resolve => {
+      timer = setTimeout(() => resolve(null), 9000);
+    })]);
+  } finally { clearTimeout(timer); }
+  if (!googleService) {
+    lockAccount(false);
+    $('retryLogin').hidden = false;
+    $('retryLogin').onclick = () => location.reload();
+    accountStatus('구글 계정 연결을 확인할 수 없어 기기 기록만 표시합니다. 인터넷 연결 후 새로고침하세요.');
+    return false;
+  }
+  $('googleLogin').onclick = () => loginGoogle();
+  $('googleLogout').onclick = logoutGoogle;
+  $('retryCloud').onclick = flushAccount;
+  $('retryLogin').onclick = () => location.reload();
+  $('remember').onchange = async () => {
+    const enabled = $('remember').checked;
+    lockAccount(true);
+    try {
+      await googleService.remember(enabled);
+      accountStatus(enabled ? '이 브라우저에서 다음에 자동으로 로그인해요.' : '이 페이지를 닫거나 새로고침하면 로그인이 풀려요.');
+    } catch {
+      $('remember').checked = !enabled;
+      accountStatus('로그인 유지 설정을 바꾸지 못했어요. 공용 기기라면 로그인하지 마세요.');
+    } finally { lockAccount(false); }
+  };
   document.addEventListener('visibilitychange',()=>{if(document.hidden && account) flushAccount()});
   window.addEventListener('online',()=>{if(account) flushAccount()});
   window.addEventListener('beforeunload',event=>{
     if (dirty() || pendingSave) {event.preventDefault();event.returnValue='';}
   });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && account && googleService.current()?.uid !== account.uid) clearSignedInView();
+  });
+  const user = googleService.current();
+  if (user) return loginGoogle(user);
+  accountView();
+  lockAccount(false);
+  return false;
 }
 
 function save(){
@@ -430,9 +506,9 @@ function exitSession(session,onEnd=home,continuing=()=>{}){
     {label:'잠시 나가기 (이어 풀기 저장)',run:()=>{q=session;persist();home()}}
   ]);
 }
-const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 구글 로그인 안내</summary><ul><li>구글 로그인으로 오답과 학습 기록을 이어갈 수 있어요. 학습 후 계정 저장 완료를 확인하세요.</li><li>학습 중 종료 시 오답 저장 여부 선택</li><li>모바일 한 화면 테스트 및 뜻 하나로도 정답 인정</li><li>플래시카드와 테스트의 오답 정리 기준 안내</li></ul></details></section>';
+const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 구글 로그인 · 자동 로그인 안내</summary><ul><li>구글 로그인으로 오답과 학습 기록을 이어갈 수 있어요. 학습 후 계정 저장 완료를 확인하세요.</li><li>학습 중 종료 시 오답 저장 여부 선택</li><li>모바일 한 화면 테스트 및 뜻 하나로도 정답 인정</li><li>플래시카드와 테스트의 오답 정리 기준 안내</li></ul></details></section>';
 
-function home(){clearView();if(account) flushAccount();accountBar.hidden=!googleService;const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
+function home(){clearView();if(account) flushAccount();accountBar.hidden=!window.vocaGoogle;const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
 app.innerHTML=updateNotice+(account?'':'<section class="panel" aria-label="프로필 저장 안내"><strong>프로필이 다시 뜨지 않나요?</strong><p class="muted">카카오톡에서 열었다면 메뉴에서 외부 브라우저로 열어 주세요. 아이폰은 Safari, 안드로이드는 Chrome의 일반 탭에서 같은 주소로 접속하면 그 브라우저에 저장된 프로필과 오답 기록을 이어서 사용할 수 있어요.</p></section>')+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div><button id="bookChange">단어장 변경</button></div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">'+(account?'구글 계정으로 학습 중 · 공용 기기에서는 로그아웃해 주세요.':'현재 기기 · 이 브라우저에 자동 저장')+'</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(account?'':storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
 '<section class="panel"><h2>나의 복습</h2><div class="metrics"><div><small>취약 단어</small><strong>'+s.weak.length+'</strong></div><div><small>오늘 복습</small><strong>'+s.due.length+'</strong></div><div><small>완료 기록</small><strong>'+(p?.history.length||0)+'</strong></div></div><div class="grid"><button id="weak" '+(!p?'disabled':'')+'>나의 오답 단어장</button><button id="due" '+(!p||!s.due.length?'disabled':'')+'>오늘 복습 시작</button><button id="history" '+(!p?'disabled':'')+'>학습 기록 · 인증</button></div></section>'+
 '<section class="panel"><h2>학습 범위</h2><p class="muted">'+(loading?'단어장 불러오는 중…':'공용 단어장 · '+words.length+'개')+'</p><div class="row"><button id="all">전체 선택</button><button id="none">선택 해제</button></div><div class="days">'+all.map(d=>'<label><input type="checkbox" value="'+esc(d)+'" '+(days.has(d)?'checked':'')+'>'+esc(d)+'</label>').join('')+'</div><label class="label">출제 개수 (빈칸이면 전체)</label><input id="count" type="number" min="1" step="1" placeholder="전체 출제" value="'+esc(count)+'"><p id="range"></p></section><section class="panel"><h2>학습 모드</h2>'+learningNote+'<div class="grid">'+availableModes(words).map(([k,v])=>'<button data-mode="'+k+'">'+esc(v)+'</button>').join('')+'</div>'+(!p?'<p class="muted">먼저 프로필을 만들어 주세요.</p>':'')+'</section>';
@@ -556,6 +632,6 @@ function weakPage(scope='weak',filters={}){
  window.scrollTo(0,0);
 }
 function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · '+(account?'구글 계정':'이 기기')+'</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
-$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore().then(()=>{setupAccount();book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();load();});
+$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore().then(async()=>{book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();if(!await setupAccount()) load();});
 })();</script></html>
 
