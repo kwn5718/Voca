@@ -25,7 +25,18 @@ body.testing{height:100vh;height:100dvh;height:var(--test-height,100dvh);overflo
 .test.compact .choice{min-height:36px;padding:5px 7px;font-size:13px}.test.compact .prompt{font-size:21px}.test.compact .prompt.sentence{font-size:16px}.test.compact .translation{font-size:12px;padding:4px 6px}.test.compact{padding:7px 9px;gap:3px}
 .test.compact .learning-note{font-size:10px;padding:3px 5px}.test.compact .test-tools button{padding:4px 7px}.test.compact .test-top small{font-size:10px}
 @media(max-height:450px){.testing #clock{display:none}.test .progress{margin:0}.test .learning-note{font-size:10px}.test .prompt{font-size:21px}.test .choice{min-height:35px;padding:5px 7px;font-size:13px}.test #answerform input{padding:7px}.test #answerform .row button{min-height:36px}.test .flash-actions button,.test .result-controls button{min-height:36px}}
-</style><main><header><div class="row between"><h1>VOCA</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
+[hidden]{display:none!important}
+#googleName{overflow-wrap:anywhere}
+#syncState{display:block;margin-top:8px}
+</style><script src="./google-sync.js"></script><main><header><div class="row between"><h1>VOCA</h1><div class="row"><button id="voice">🔊</button><button id="home">홈</button></div></div><small id="clock"></small></header><section class="panel" id="accountBar" hidden>
+  <div class="row between">
+    <strong id="googleName"></strong>
+    <button id="googleLogin" class="primary">Google로 로그인</button>
+    <button id="googleLogout" hidden>로그아웃</button>
+  </div>
+  <small id="syncState" role="status"></small>
+  <button id="retryCloud" hidden>다시 저장</button>
+</section><div id="app"></div><div id="notice" role="status"></div></main><script>(function(){const notice=document.getElementById('notice');})();</script><script>const notice=document.getElementById('notice');let speechVoices=[],activeUtterance=null,speechTimer=null;
 function loadSpeechVoices(){try{speechVoices=window.speechSynthesis.getVoices()||[]}catch(e){speechVoices=[]}}
 if('speechSynthesis' in window){loadSpeechVoices();window.speechSynthesis.addEventListener('voiceschanged',loadSpeechVoices);window.addEventListener('pageshow',loadSpeechVoices)}
 function speak(text){
@@ -127,11 +138,159 @@ async function restore(){
   }
   if(saved){db=saved;save()}
 }
+let googleService, account, pendingSave, saveTimer;
+let version = 0, savedJson = '', syncText = '';
+const accountBar = $('accountBar');
+const dashboard = $('app');
+
+function accountStatus(message) {
+  syncText = message;
+  $('syncState').textContent = message;
+  $('retryCloud').hidden = !message.startsWith('저장 실패');
+}
+function accountView() {
+  $('googleLogin').hidden = !!account;
+  $('googleLogout').hidden = !account;
+  $('googleName').textContent = account ? account.email : '';
+  accountStatus(account ? '계정 저장 완료' : '기존 프로필을 선택해 구글 계정에 연결할 수 있어요.');
+}
+function accountData() {
+  return JSON.stringify({book, profile: profile()});
+}
+function dirty() {
+  return !!account && accountData() !== savedJson;
+}
+function scheduleSave() {
+  if (!dirty()) return;
+  accountStatus('계정에 저장 중…');
+  if (!saveTimer) saveTimer = setTimeout(flushAccount, 4000);
+}
+async function flushAccount() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (pendingSave) return pendingSave;
+  if (!dirty()) return true;
+  pendingSave = (async () => {
+    try {
+      while (dirty()) {
+        const snapshot = accountData();
+        await googleService.write(account.uid, version, snapshot);
+        savedJson = snapshot;
+        version++;
+      }
+      accountStatus('계정 저장 완료');
+      return true;
+    } catch (error) {
+      const reason = error.message === 'conflict' ? '다른 창에서 기록을 변경했어요. 현재 창의 변경은 저장되지 않았어요.' :
+        error.message === 'size' ? '기록 용량을 초과했어요. 선생님에게 알려 주세요.' : '연결을 확인하고 다시 시도해 주세요.';
+      accountStatus('저장 실패 · ' + reason);
+      return false;
+    } finally {
+      pendingSave = null;
+    }
+  })();
+  return pendingSave;
+}
+function lockAccount(busy) {
+  dashboard.inert = busy;
+  $('home').disabled = busy;
+  $('googleLogin').disabled = busy;
+  $('googleLogout').disabled = busy;
+}
+function chooseProfile(email) {
+  return new Promise(resolve => {
+    const box = document.createElement('dialog');
+    box.className = 'voca-modal';
+    box.innerHTML = '<h2>내 기록 연결</h2><p></p><div class="modal-body"></div><div class="modal-actions"><button>취소</button></div>';
+    box.querySelector('p').textContent = email + ' 계정에 본인의 프로필과 오답, 학습 기록, 진행 상황을 복사합니다. 기존 기기 기록은 별도로 남아요.';
+    const list = box.querySelector('.modal-body');
+    let chosen = null;
+    function select(p) {
+      if (!confirm(p.name + ' 프로필을 ' + email + '에 연결할까요?')) return;
+      chosen = structuredClone(p);
+      box.close();
+    }
+    for (const p of db.profiles) {
+      const button = document.createElement('button');
+      button.className = 'wide';
+      button.textContent = p.name + ' · 학습 기록 ' + p.history.length + '건';
+      button.onclick = () => select(p);
+      list.append(button);
+    }
+    const add = document.createElement('button');
+    add.className = 'wide';
+    add.textContent = '새 학습 프로필로 시작';
+    add.onclick = () => {
+      const name = prompt('사용할 별명')?.trim().slice(0,20);
+      if (name) select({id:makeId(), name, records:{}, history:[], session:null});
+    };
+    list.append(add);
+    box.querySelector('.modal-actions button').onclick = () => box.close();
+    box.onclose = () => { box.remove(); resolve(chosen); };
+    document.body.append(box);
+    box.showModal();
+  });
+}
+async function loginGoogle() {
+  lockAccount(true);
+  try {
+    const user = await googleService.login();
+    const remote = await googleService.read(user.uid);
+    let value = remote?.value;
+    if (!remote) {
+      const selected = await chooseProfile(user.email);
+      if (!selected) { await googleService.logout(); return; }
+      value = {book, profile:selected};
+      await googleService.write(user.uid, 0, JSON.stringify(value));
+    }
+    const p = value.profile;
+    account = user;
+    version = remote?.version || 1;
+    db = {active:p.id, profiles:[p], book:value.book};
+    book = books.some(b=>b.id===value.book) ? value.book : 'priority';
+    savedJson = accountData();
+    count = '';
+    accountView();
+    await load();
+  } catch (error) {
+    if (!account) await googleService.logout().catch(()=>{});
+    accountStatus('연결을 완료하지 못했어요. Safari 또는 Chrome 일반 탭에서 팝업 허용과 인터넷 연결을 확인해 주세요.');
+  } finally { lockAccount(false); }
+}
+async function logoutGoogle() {
+  lockAccount(true);
+  try {
+    if (!await flushAccount() && !confirm('저장되지 않은 계정 기록이 사라집니다. 로그아웃할까요?')) return;
+    await googleService.logout();
+    account = null;
+    location.reload();
+  } catch { accountStatus('로그아웃을 다시 시도해 주세요.'); }
+  finally { lockAccount(false); }
+}
+function setupAccount() {
+  if (!window.vocaGoogle) return;
+  window.vocaGoogle.then(service => {
+    googleService = service;
+    $('googleLogin').onclick = loginGoogle;
+    $('googleLogout').onclick = logoutGoogle;
+    $('retryCloud').onclick = flushAccount;
+    accountView();
+    accountBar.hidden = !$('bookChange') || !!q;
+  }).catch(()=>{notice.textContent='구글 로그인을 불러오지 못했어요. 새로고침해 주세요.'});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && account) flushAccount()});
+  window.addEventListener('online',()=>{if(account) flushAccount()});
+  window.addEventListener('beforeunload',event=>{
+    if (dirty() || pendingSave) {event.preventDefault();event.returnValue='';}
+  });
+}
+
 function save(){
+  if(account){scheduleSave();return}
   const snapshot=JSON.stringify(db);
   let localSaved=false;
   try{localStorage.setItem(key,snapshot);localSaved=localStorage.getItem(key)===snapshot}catch{}
   const report=ok=>{
+    if(account) return;
     storageOK=ok;
     storageMessage=ok?'':'이 브라우저에서 기록을 저장하지 못했어요. 이 탭을 닫으면 기록이 사라질 수 있어요.';
     const el=$('storageStatus');
@@ -173,7 +332,7 @@ function showWordDetails(w){showModal('단어 정보',[w.word+' · '+w.meaning,f
 function updateTestHeight(){const h=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--test-height',Math.round(h)+'px');fitTest()}
 function fitTest(){const t=app.querySelector('.test'),main=t?.querySelector('.test-main');if(!t||!main)return;t.classList.remove('compact');if(main.scrollHeight>main.clientHeight+2)t.classList.add('compact')}
 window.visualViewport?.addEventListener('resize',updateTestHeight);window.addEventListener('resize',updateTestHeight);
-function clearView(){notice.textContent='';document.body.classList.remove('testing');q=null;$('home').textContent='홈'}
+function clearView(){accountBar.hidden=true;notice.textContent='';document.body.classList.remove('testing');q=null;$('home').textContent='홈'}
 function commitRound(session){
   // Existing sessions from earlier releases were already recorded; never count them twice.
   if(!session||!session.deferredRecords)return;
@@ -201,15 +360,15 @@ function exitSession(session,onEnd=home,continuing=()=>{}){
 }
 const updateNotice='<section class="panel update-notice"><details open><summary>📢 공지사항 · 12월 19일 업데이트</summary><ul><li>온보카 추가 · 오답 단어장 DAY·오답 횟수별 복습 가능</li><li>학습 중 종료 시 오답 저장 여부 선택</li><li>모바일 한 화면 테스트 및 뜻 하나로도 정답 인정</li><li>플래시카드와 테스트의 오답 정리 기준 안내</li></ul></details></section>';
 
-function home(){clearView();const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
-app.innerHTML=updateNotice+'<section class="panel" aria-label="프로필 저장 안내"><strong>프로필이 다시 뜨지 않나요?</strong><p class="muted">카카오톡에서 열었다면 메뉴에서 외부 브라우저로 열어 주세요. 아이폰은 Safari, 안드로이드는 Chrome의 일반 탭에서 같은 주소로 접속하면 그 브라우저에 저장된 프로필과 오답 기록을 이어서 사용할 수 있어요.</p></section><section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div><button id="bookChange">단어장 변경</button></div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">현재 기기 · 이 브라우저에 자동 저장</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
+function home(){clearView();accountBar.hidden=!googleService;const p=profile(),s=stats(),all=[...new Set(words.map(w=>w.day))],old=getSession(p);
+app.innerHTML=updateNotice+(account?'':'<section class="panel" aria-label="프로필 저장 안내"><strong>프로필이 다시 뜨지 않나요?</strong><p class="muted">카카오톡에서 열었다면 메뉴에서 외부 브라우저로 열어 주세요. 아이폰은 Safari, 안드로이드는 Chrome의 일반 탭에서 같은 주소로 접속하면 그 브라우저에 저장된 프로필과 오답 기록을 이어서 사용할 수 있어요.</p></section>')+'<section class="panel"><div class="row between"><div><small>현재 단어장</small><h2>'+esc(bookInfo().name)+'</h2></div><button id="bookChange">단어장 변경</button></div><p class="muted">'+esc(bookInfo().desc)+' · '+bookInfo().count.toLocaleString()+'개</p></section><section class="panel"><div class="row between"><h2>나의 학습 프로필</h2><button id="profiles">프로필 관리</button></div>'+(p?'<h3>'+esc(p.name)+' <small>학생</small></h3><p class="muted">'+(account?'구글 계정으로 학습 중 · 공용 기기에서는 로그아웃해 주세요.':'현재 기기 · 이 브라우저에 자동 저장')+'</p>':'<p>학생 이름 또는 별명을 등록하면 오답과 학습 기록을 저장해요.</p><button id="create" class="primary wide">내 프로필 만들기</button>')+'<p class="warn" id="storageStatus">'+esc(account?'':storageMessage)+'</p>'+(old?'<button id="resume" class="primary wide">이어서 학습하기 · '+esc(modes[old.mode]||'테스트')+' · '+(old.phase==='round'?'결과 확인':(old.index||0)+' / '+old.items.length)+'</button>':'')+'</section>'+
 '<section class="panel"><h2>나의 복습</h2><div class="metrics"><div><small>취약 단어</small><strong>'+s.weak.length+'</strong></div><div><small>오늘 복습</small><strong>'+s.due.length+'</strong></div><div><small>완료 기록</small><strong>'+(p?.history.length||0)+'</strong></div></div><div class="grid"><button id="weak" '+(!p?'disabled':'')+'>나의 오답 단어장</button><button id="due" '+(!p||!s.due.length?'disabled':'')+'>오늘 복습 시작</button><button id="history" '+(!p?'disabled':'')+'>학습 기록 · 인증</button></div></section>'+
 '<section class="panel"><h2>학습 범위</h2><p class="muted">'+(loading?'단어장 불러오는 중…':'공용 단어장 · '+words.length+'개')+'</p><div class="row"><button id="all">전체 선택</button><button id="none">선택 해제</button></div><div class="days">'+all.map(d=>'<label><input type="checkbox" value="'+esc(d)+'" '+(days.has(d)?'checked':'')+'>'+esc(d)+'</label>').join('')+'</div><label class="label">출제 개수 (빈칸이면 전체)</label><input id="count" type="number" min="1" step="1" placeholder="전체 출제" value="'+esc(count)+'"><p id="range"></p></section><section class="panel"><h2>학습 모드</h2>'+learningNote+'<div class="grid">'+availableModes(words).map(([k,v])=>'<button data-mode="'+k+'">'+esc(v)+'</button>').join('')+'</div>'+(!p?'<p class="muted">먼저 프로필을 만들어 주세요.</p>':'')+'</section>';
-$('bookChange').onclick=bookPicker;$('profiles').onclick=profiles;if($('create'))$('create').onclick=profiles;if($('resume'))$('resume').onclick=()=>resume();$('weak').onclick=()=>weakPage('weak');$('due').onclick=()=>reviewModePage(s.due.map(([id])=>byId.get(id)),'오늘 복습 단어',home);$('history').onclick=historyPage;
+$('bookChange').onclick=bookPicker;$('profiles').hidden=!!account;$('profiles').onclick=profiles;if($('create'))$('create').onclick=profiles;if($('resume'))$('resume').onclick=()=>resume();$('weak').onclick=()=>weakPage('weak');$('due').onclick=()=>reviewModePage(s.due.map(([id])=>byId.get(id)),'오늘 복습 단어',home);$('history').onclick=historyPage;
 app.querySelectorAll('.days input').forEach(c=>c.onchange=()=>{c.checked?days.add(c.value):days.delete(c.value);refresh()});$('all').onclick=()=>{days=new Set(all);home()};$('none').onclick=()=>{days.clear();home()};$('count').oninput=e=>{count=e.target.value;refresh()};app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>b.dataset.mode==='mixed'?mixedPage():start(b.dataset.mode));refresh()}
 function profiles(){
   clearView();
-  app.innerHTML='<section class="panel"><h2>학생별 프로필</h2><p class="muted">다른 학생과 이름이 같아도 괜찮아요! 실명이나 별명을 자유롭게 사용하세요.</p><div class="profile-info"><p>• 학습 기록은 현재 기기와 브라우저에만 저장됩니다.</p><p>• 같은 기기와 브라우저를 여러 학생이 공유할 때만 서로 다른 프로필 이름이 필요합니다.</p><p>• 다른 기기와 기록이 연동되지 않으며, 브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다.</p></div><h3 class="profile-subtitle">내 프로필 목록</h3>'+(db.profiles.length?db.profiles.map(p=>'<div class="row profile-line"><button class="profile-choice" data-profile="'+esc(p.id)+'">'+esc(p.name)+(p.id===db.active?' · 사용 중':'')+'</button><button class="reset-btn" data-delete-profile="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 프로필 삭제">삭제</button></div>').join(''):'<p class="muted">아직 등록된 프로필이 없어요.</p>')+'<form id="newprofile"><label class="label" for="name">새 프로필 이름</label><input id="name" maxlength="24" required placeholder="학생 이름 또는 별명"><button class="primary wide">프로필 만들기</button></form><p class="warn" id="storageStatus">'+esc(storageMessage)+'</p><button id="back" class="wide">돌아가기</button></section>';
+  app.innerHTML='<section class="panel"><h2>학생별 프로필</h2><p class="muted">다른 학생과 이름이 같아도 괜찮아요! 실명이나 별명을 자유롭게 사용하세요.</p><div class="profile-info"><p>• 학습 기록은 현재 기기와 브라우저에만 저장됩니다.</p><p>• 같은 기기와 브라우저를 여러 학생이 공유할 때만 서로 다른 프로필 이름이 필요합니다.</p><p>• 다른 기기와 기록이 연동되지 않으며, 브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다.</p></div><h3 class="profile-subtitle">내 프로필 목록</h3>'+(db.profiles.length?db.profiles.map(p=>'<div class="row profile-line"><button class="profile-choice" data-profile="'+esc(p.id)+'">'+esc(p.name)+(p.id===db.active?' · 사용 중':'')+'</button><button class="reset-btn" data-delete-profile="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 프로필 삭제">삭제</button></div>').join(''):'<p class="muted">아직 등록된 프로필이 없어요.</p>')+'<form id="newprofile"><label class="label" for="name">새 프로필 이름</label><input id="name" maxlength="24" required placeholder="학생 이름 또는 별명"><button class="primary wide">프로필 만들기</button></form><p class="warn" id="storageStatus">'+esc(account?'':storageMessage)+'</p><button id="back" class="wide">돌아가기</button></section>';
   app.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{db.active=b.dataset.profile;save();home()});
   app.querySelectorAll('[data-delete-profile]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.deleteProfile,p=db.profiles.find(x=>x.id===id);
@@ -232,6 +391,7 @@ const cycle=shuffle(types.length?types:['meaning']);const items=l.map((w,i)=>({i
 function resume(){q=getSession(profile());if(!q||!q.items?.length||q.items.some(x=>!byId.has(x.id))){q=null;notice.textContent='이전 학습을 불러올 수 없습니다.';return}if(!q.deferredRecords){q.deferredRecords=true;q.appliedResults=q.results.length;persist()}if(q.phase==='round')result();else if(q.mode==='flash'&&q.checked)advance();else question()}
 function study(list){clearView();app.innerHTML='<section class="panel"><h2>단어 암기 · '+list.length+'개</h2>'+learningNote+list.map(w=>'<article><h3>'+esc(w.word)+' '+audio(w.word)+'</h3><p>'+(w.pos?esc(w.pos)+' · ':'')+esc(w.meaning)+'</p><p>'+esc(full(w))+' '+audio(full(w),'예문')+'</p><p class="muted">'+esc(w.translation)+'</p>'+hint(w)+'</article>').join('')+'</section>';bindHints();bindSounds()}
 function question(){
+ accountBar.hidden=true;
  if(!q||q.index>=q.items.length)return;document.body.classList.add('testing');$('home').textContent='학습 종료';notice.textContent='';window.scrollTo(0,0);
  const item=q.items[q.index],w=byId.get(item.id),m=item.mode;if(m==='flash'){flashQuestion(w);return}
  const prompt=m==='meaning'||m==='multiple'?w.word:m==='spelling'?w.meaning:m==='listen'?'발음을 듣고 입력하세요':w.sentence;
@@ -264,9 +424,10 @@ function flashQuestion(w){
 function flashGrade(w,ok){if(q.checked)return;q.checked=true;q.results.push({id:w.id,mode:'flash',v:ok?'알고 있음':'모름',ok,expected:w.meaning,hint:q.usedHint,at:now().getTime()});q.attempts++;if(q.usedHint)q.hintCount++;if(!q.deferredRecords)record(w.id,ok,q.usedHint,true);persist();advance()}
 function advance(){q.index++;q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;if(q.index>=q.items.length){commitRound(q);q.phase='round';if(q.rounds.length<q.round){q.rounds.push({total:q.results.length,clean:q.results.filter(x=>x.ok&&!x.hint).length,assisted:q.results.filter(x=>x.ok&&x.hint).length,wrong:q.results.filter(x=>!x.ok).length})}persist();result()}else{persist();question()}}
 function snapshot(q){const first=q.rounds[0],last=q.rounds[q.rounds.length-1],complete=last.clean===last.total;return {id:q.id,book:q.book||book,name:profile().name,mode:q.mode,scope:q.scope,total:q.initial.length,first,rounds:q.rounds.slice(),attempts:q.attempts,hintCount:q.hintCount,manualCount:q.manualCount||0,remaining:last.total-last.clean,completed:complete,started:q.started,finished:now().getTime(),verified:q.startedVerified&&clockBase!==null}}
-function result(){document.body.classList.remove('testing');$('home').textContent='홈';const p=profile(),x=snapshot(q),pending=q.results.filter(a=>!a.ok||a.hint);let saved=p.history.find(a=>a.id===q.id);if(!saved){p.history.unshift(x);if(p.history.length>100)p.history.length=100;saved=x}else if(saved.rounds.length<q.rounds.length){Object.assign(saved,x)}save();
+function result(){
+ accountBar.hidden=!account;document.body.classList.remove('testing');$('home').textContent='홈';const p=profile(),x=snapshot(q),pending=q.results.filter(a=>!a.ok||a.hint);let saved=p.history.find(a=>a.id===q.id);if(!saved){p.history.unshift(x);if(p.history.length>100)p.history.length=100;saved=x}else if(saved.rounds.length<q.rounds.length){Object.assign(saved,x)}save();if(account) flushAccount();
 app.innerHTML=certificate(saved)+'<section class="panel"><h2>'+(!pending.length?'학습 완료':'미완성 단어 '+pending.length+'개')+'</h2><div class="metrics"><div><small>스스로 정답</small><strong>'+q.rounds.at(-1).clean+'</strong></div><div><small>힌트 후 정답</small><strong>'+q.rounds.at(-1).assisted+'</strong></div><div><small>오답</small><strong>'+q.rounds.at(-1).wrong+'</strong></div></div>'+(pending.length?'<button id="retry" class="primary wide">미완성 단어만 다시 학습</button>':'<p class="good feedback">'+(q.mode==='flash'?'모든 카드를 스스로 알고 있다고 체크했어요. 실제 테스트로 확인해 보세요.':'모든 문제를 힌트 없이 맞혔어요!')+'</p>')+'<button id="again" class="wide">전체 새로 시험</button><button class="wide" id="finish">홈으로</button></section>'+(pending.length?'<section class="panel"><h2>오답 · 힌트 단어</h2>'+pending.map(a=>{const w=byId.get(a.id);return '<article><strong>'+esc(w.word)+'</strong><p>정답: '+esc(a.expected)+' · 내 답: '+esc(a.v||'미입력')+'</p><p>'+esc(full(w))+'</p><p>'+esc(w.translation)+'</p>'+hint(w)+'</article>'}).join('')+'</section>':'');bindHints();if($('retry'))$('retry').onclick=()=>{q.items=shuffle(pending.map(a=>({id:a.id,mode:a.mode})));q.index=0;q.results=[];q.deferredRecords=true;q.appliedResults=0;q.round++;q.phase='question';q.checked=false;q.usedHint=false;q.choices=null;q.flipped=false;persist();question()};$('again').onclick=()=>{const old=q;setSession(p,null);save();start(old.mode,old.initial.map(a=>byId.get(a.id)),[...new Set(old.initial.map(a=>a.mode))])};$('finish').onclick=()=>{setSession(p,null);save();home()};window.scrollTo(0,0)}
-function certificate(x){const first=x.first,rate=Math.round((first.clean+first.assisted)/x.total*100),independent=Math.round(first.clean/x.total*100),secs=Math.max(0,Math.round((x.finished-x.started)/1000)),percent=Math.round((x.total-x.remaining)/x.total*100);return '<section class="panel cert"><div class="certhead"><small>ONLYONE EDU · VOCA</small><h2>학습 '+(x.completed?'완료':'중간')+' 인증</h2><div class="score">'+percent+'%</div><p>'+ (x.mode==='flash'?'자기평가 완료율':'힌트 없는 누적 통과율')+'</p></div><dl><dt>학생</dt><dd>'+esc(x.name)+'</dd><dt>단어장</dt><dd>'+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+'</dd><dt>학습 범위</dt><dd>'+esc(x.scope.join(', '))+'</dd><dt>유형</dt><dd>'+esc(modes[x.mode])+'</dd><dt>최초 출제</dt><dd>'+x.total+'문제</dd><dt>최초 정답률</dt><dd>'+rate+'% (힌트 포함)</dd><dt>최초 스스로 정답</dt><dd>'+independent+'%</dd><dt>힌트 사용</dt><dd>'+x.hintCount+'문제 (누적)</dd>'+(x.manualCount?'<dt>직접 정답 처리</dt><dd>'+x.manualCount+'문제</dd>':'')+'<dt>오답 반복</dt><dd>'+(x.rounds.length-1)+'회</dd><dt>전체 응답</dt><dd>'+x.attempts+'회</dd><dt>시작</dt><dd>'+esc(fmt(new Date(x.started)))+'</dd><dt>종료</dt><dd>'+esc(fmt(new Date(x.finished)))+'</dd><dt>경과 시간</dt><dd>'+Math.floor(secs/60)+'분 '+secs%60+'초 (중단 포함)</dd></dl><div class="roundlist">'+x.rounds.map((a,i)=>'<div class="row between"><span>'+(i+1)+'차 · '+a.total+'문제</span><strong>'+a.clean+'개 스스로 통과</strong></div><div class="progress"><div style="width:'+a.clean/a.total*100+'%"></div></div>').join('')+'</div><small>기기 내 기록 · '+(x.verified?'서버 응답 시간 참고':'기기 시간 참고')+' · 공식 서버 인증 아님</small></section>'}
+function certificate(x){const first=x.first,rate=Math.round((first.clean+first.assisted)/x.total*100),independent=Math.round(first.clean/x.total*100),secs=Math.max(0,Math.round((x.finished-x.started)/1000)),percent=Math.round((x.total-x.remaining)/x.total*100);return '<section class="panel cert"><div class="certhead"><small>ONLYONE EDU · VOCA</small><h2>학습 '+(x.completed?'완료':'중간')+' 인증</h2><div class="score">'+percent+'%</div><p>'+ (x.mode==='flash'?'자기평가 완료율':'힌트 없는 누적 통과율')+'</p></div><dl><dt>학생</dt><dd>'+esc(x.name)+'</dd><dt>단어장</dt><dd>'+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+'</dd><dt>학습 범위</dt><dd>'+esc(x.scope.join(', '))+'</dd><dt>유형</dt><dd>'+esc(modes[x.mode])+'</dd><dt>최초 출제</dt><dd>'+x.total+'문제</dd><dt>최초 정답률</dt><dd>'+rate+'% (힌트 포함)</dd><dt>최초 스스로 정답</dt><dd>'+independent+'%</dd><dt>힌트 사용</dt><dd>'+x.hintCount+'문제 (누적)</dd>'+(x.manualCount?'<dt>직접 정답 처리</dt><dd>'+x.manualCount+'문제</dd>':'')+'<dt>오답 반복</dt><dd>'+(x.rounds.length-1)+'회</dd><dt>전체 응답</dt><dd>'+x.attempts+'회</dd><dt>시작</dt><dd>'+esc(fmt(new Date(x.started)))+'</dd><dt>종료</dt><dd>'+esc(fmt(new Date(x.finished)))+'</dd><dt>경과 시간</dt><dd>'+Math.floor(secs/60)+'분 '+secs%60+'초 (중단 포함)</dd></dl><div class="roundlist">'+x.rounds.map((a,i)=>'<div class="row between"><span>'+(i+1)+'차 · '+a.total+'문제</span><strong>'+a.clean+'개 스스로 통과</strong></div><div class="progress"><div style="width:'+a.clean/a.total*100+'%"></div></div>').join('')+'</div><small>'+(account?'구글 계정':'기기 내 기록')+' · '+(x.verified?'서버 응답 시간 참고':'기기 시간 참고')+' · 공식 서버 인증 아님</small></section>'}
 function reviewModePage(list,title,back,initialCount=''){
   clearView();
   const selected=list.filter(Boolean);
@@ -322,6 +483,7 @@ function weakPage(scope='weak',filters={}){
  $('resetWords').onclick=()=>remove(rows.map(([id])=>id),true);
  window.scrollTo(0,0);
 }
-function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · 이 기기에 저장</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
-$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore().then(()=>{book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();load();});
+function historyPage(){clearView();const p=profile();if(!p){home();return}app.innerHTML='<section class="panel"><h2>나의 학습 기록</h2><p class="muted">최근 100개 학습 기록 · '+(account?'구글 계정':'이 기기')+'</p>'+(p.history.length?p.history.map((x,i)=>'<button class="wide historyrow" data-hist="'+i+'"><span>'+esc(fmt(new Date(x.finished)))+' · '+esc(books.find(b=>b.id===(x.book||'priority'))?.name||'우선순위')+' · '+esc(modes[x.mode])+'</span><small>'+x.total+'문제 · '+(x.completed?'완료':'미완료 '+x.remaining+'개')+'</small></button>').join(''):'<p>아직 학습 기록이 없어요.</p>')+'</section>';app.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{app.innerHTML=certificate(p.history[Number(b.dataset.hist)])+'<button id="back" class="wide">학습 기록으로</button>';$('back').onclick=historyPage;window.scrollTo(0,0)})}
+$('home').onclick=()=>{if(q?.phase==='question'){exitSession(q,home);return}if(q?.phase==='round'){setSession(profile(),null);save()}home()};$('voice').onclick=()=>window.vocaSpeak('Hello. Welcome to Voca.');restore().then(()=>{setupAccount();book=books.some(b=>b.id===db.book)?db.book:'priority';clock();setInterval(clock,1000);syncClock();load();});
 })();</script></html>
+
